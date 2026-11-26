@@ -1,0 +1,9 @@
+.DS_Store
+.local/
+Library/
+macos/.build/
+macos/.build-release/
+macos/dist/
+windows/dist/
+windows/SysMonitor.Web/bin/
+windows/SysMonitor.Web/obj/
