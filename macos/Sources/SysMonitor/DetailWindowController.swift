@@ -78,8 +78,8 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
     }
 
     private func place(anchor: NSRect?) {
-        // 最小化時改 frame 沒有意義，還原後系統會放回原位
-        guard !window.isMiniaturized else { return }
+        // 顯示中或最小化的視窗維持原樣，避免改掉使用者剛拉好的大小（例如橫跨兩個螢幕）
+        guard !window.isVisible, !window.isMiniaturized else { return }
         if !isPlaced {
             isPlaced = true
             if !window.setFrameUsingName(Self.frameName) {
