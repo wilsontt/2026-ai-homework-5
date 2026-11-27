@@ -11,7 +11,7 @@ extension NSColor {
     }
 }
 
-/// 9 階沙漏色條；面板與選單列圖示共用同一套繪製參數。
+/// 9 階沙漏色條；明細視窗與選單列圖示共用同一套繪製參數。
 struct HourglassMeter: View {
     let percent: Double?
     var width: CGFloat = 40

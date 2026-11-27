@@ -3,42 +3,60 @@ import SysMonitorCore
 
 struct DetailView: View {
     private static let rowHeight: CGFloat = 76
-    private static let maxListHeight: CGFloat = 520
 
     @ObservedObject var engine: SamplingEngine
+    @ObservedObject var windowState: DetailWindowState
     let onCloseDetail: () -> Void
     let onQuitRequest: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("系統資源監控")
-                .font(.system(size: 13, weight: .semibold))
-                .padding(.vertical, 10)
+            header
             Divider()
             list
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             footer
         }
-        .frame(width: 360)
+        .frame(minWidth: 320, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
         .preferredColorScheme(.dark)
+    }
+
+    private var header: some View {
+        Text("系統資源監控")
+            .font(.system(size: 13, weight: .semibold))
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .trailing) {
+                Toggle("置頂", isOn: $windowState.isPinned)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.system(size: 11))
+                    .padding(.trailing, 12)
+            }
+            .padding(.vertical, 10)
     }
 
     @ViewBuilder private var list: some View {
         if let snapshot = engine.detailSnapshot {
             let rows = DetailRows.build(from: snapshot)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(rows) { row in
-                        MetricRowView(row: row).frame(height: Self.rowHeight)
+            GeometryReader { proxy in
+                ScrollView {
+                    LazyVGrid(columns: columns(width: proxy.size.width), spacing: 0) {
+                        ForEach(rows) { row in
+                            MetricRowView(row: row).frame(height: Self.rowHeight)
+                        }
                     }
                 }
             }
-            .frame(height: min(CGFloat(rows.count) * Self.rowHeight, Self.maxListHeight))
         } else {
             Text("讀取中…")
                 .foregroundColor(.secondary)
-                .frame(height: Self.rowHeight * 4)
         }
+    }
+
+    private func columns(width: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 0),
+              count: GridLayout.columnCount(width: Double(width)))
     }
 
     private var footer: some View {
@@ -82,6 +100,7 @@ private struct MetricRowView: View {
                         .font(.system(size: 10).monospacedDigit())
                         .foregroundColor(.secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             Spacer(minLength: 4)
@@ -89,7 +108,8 @@ private struct MetricRowView: View {
                 .font(.system(size: row.percent == nil ? 13 : 22, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundColor(HourglassMeter.accentColor(for: row.percent))
                 .lineLimit(1)
-                .fixedSize()
+                .minimumScaleFactor(0.8)
+                .layoutPriority(1)
         }
         .padding(.horizontal, 14)
     }

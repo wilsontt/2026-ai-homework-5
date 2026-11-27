@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.start()
     }
 
-    /// 所有結束要求都經過這裡（右鍵選單、面板按鈕、⌘Q、系統登出）。
+    /// 所有結束要求都經過這裡（右鍵選單、視窗按鈕、⌘Q、系統登出）。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         switch QuitPolicy.decide(isSystemInitiated: isSystemQuit(), dialogOpen: askingToQuit) {
         case .terminate:
@@ -50,9 +50,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return InstancePolicy.shouldExit(ownPID: ProcessInfo.processInfo.processIdentifier, runningPIDs: pids)
     }
 
-    /// 無 Dock 圖示的程式仍需主選單，⌘Q 才會在面板取得焦點時生效。
+    /// 無 Dock 圖示的程式仍需主選單，⌘Q、⌘W 才會在視窗取得焦點時生效。
     private func setupMainMenu() {
         let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "關閉視窗",
+                                   action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
         appMenu.addItem(NSMenuItem(title: "結束 SysMonitor…",
                                    action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         let appItem = NSMenuItem()

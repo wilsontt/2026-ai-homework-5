@@ -1,6 +1,6 @@
 import Foundation
 
-/// 明細面板的一列（規格 5.2）。
+/// 明細視窗的一列（規格 5.2）。
 public struct DetailRow: Identifiable, Equatable {
     public let id: String
     public let title: String

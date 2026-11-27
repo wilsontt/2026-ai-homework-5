@@ -5,7 +5,7 @@ import SysMonitorCore
 final class SamplingEngine: ObservableObject {
     /// 最新樣本（選單列用；明細關閉時只含 CPU）
     @Published private(set) var snapshot: Snapshot?
-    /// 完整樣本（明細面板用）；開啟明細後第一筆到達前為 nil
+    /// 完整樣本（明細視窗用）；開啟明細後第一筆到達前為 nil
     @Published private(set) var detailSnapshot: Snapshot?
     @Published var refreshInterval: Double {
         didSet { settings.refreshInterval = refreshInterval; reschedule() }
