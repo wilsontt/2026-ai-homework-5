@@ -15,10 +15,38 @@ public enum IconClickAction: Equatable {
     case show, close
 }
 
+/// 螢幕上的一個視窗；bounds 只需與其他項目使用同一座標系。
+public struct ScreenWindow: Equatable {
+    public let number: Int
+    public let layer: Int
+    public let bounds: CGRect
+    public let alpha: Double
+
+    public init(number: Int, layer: Int, bounds: CGRect, alpha: Double) {
+        self.number = number
+        self.layer = layer
+        self.bounds = bounds
+        self.alpha = alpha
+    }
+}
+
 public enum DetailWindowPolicy {
-    /// 只有正在使用中的視窗，點圖示才關閉；其他情況一律叫到最前面。
-    public static func iconClick(isVisible: Bool, isMiniaturized: Bool, isActive: Bool) -> IconClickAction {
-        isVisible && !isMiniaturized && isActive ? .close : .show
+    /// 看得完整的視窗，點圖示就關閉；被蓋住、最小化或未開啟則叫到最前面。
+    /// 不看焦點：點選單列圖示時，系統不保證本程式仍是作用中程式。
+    public static func iconClick(isVisible: Bool, isMiniaturized: Bool, isCovered: Bool) -> IconClickAction {
+        isVisible && !isMiniaturized && !isCovered ? .close : .show
+    }
+
+    /// 同一層級是否有其他視窗壓在上面。畫面上找不到該視窗（例如在其他桌面）也算被蓋住。
+    /// - Parameter frontToBack: 目前畫面上的視窗，最上層在前。
+    public static func isCovered(windowNumber: Int, frontToBack: [ScreenWindow]) -> Bool {
+        guard let index = frontToBack.firstIndex(where: { $0.number == windowNumber }) else { return true }
+        let target = frontToBack[index]
+        return frontToBack[..<index].contains { other in
+            let overlap = other.bounds.intersection(target.bounds)
+            return other.layer == target.layer && other.alpha > 0
+                && !overlap.isNull && overlap.width >= 1 && overlap.height >= 1
+        }
     }
 
     /// 被其他視窗蓋住仍算開著；關閉或最小化才降為只取圖示資料。
@@ -32,6 +60,11 @@ public enum WindowPlacement {
     private static let titleBarHeight: CGFloat = 28
     /// 標題列至少露出這麼多，使用者才拖得到
     private static let reachableSize = CGSize(width: 80, height: 14)
+
+    /// 使用者縮放時的下限。
+    public static func clampedSize(_ proposed: CGSize, minimum: CGSize) -> CGSize {
+        CGSize(width: max(proposed.width, minimum.width), height: max(proposed.height, minimum.height))
+    }
 
     /// 第一次開啟：置於選單列圖示（anchor）正下方，並留在螢幕內。
     public static func initialFrame(anchor: CGRect, size: CGSize, screen: CGRect) -> CGRect {

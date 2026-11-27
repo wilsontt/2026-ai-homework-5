@@ -17,14 +17,52 @@ private let minimum = CGSize(width: 320, height: 360)
     }
 }
 
-@Test func iconClickClosesOnlyActiveWindow() {
-    func click(_ visible: Bool, _ miniaturized: Bool, _ active: Bool) -> IconClickAction {
-        DetailWindowPolicy.iconClick(isVisible: visible, isMiniaturized: miniaturized, isActive: active)
+@Test func iconClickClosesOnlyUncoveredWindow() {
+    func click(_ visible: Bool, _ miniaturized: Bool, _ covered: Bool) -> IconClickAction {
+        DetailWindowPolicy.iconClick(isVisible: visible, isMiniaturized: miniaturized, isCovered: covered)
     }
-    #expect(click(true, false, true) == .close)
-    #expect(click(true, false, false) == .show)
-    #expect(click(false, false, true) == .show)
-    #expect(click(true, true, true) == .show)
+    #expect(click(true, false, false) == .close)
+    #expect(click(true, false, true) == .show)
+    #expect(click(false, false, false) == .show)
+    #expect(click(true, true, false) == .show)
+}
+
+private func screenWindow(_ number: Int, x: CGFloat, layer: Int = 0, alpha: Double = 1) -> ScreenWindow {
+    ScreenWindow(number: number, layer: layer, bounds: CGRect(x: x, y: 0, width: 100, height: 100), alpha: alpha)
+}
+
+@Test func overlappingWindowAboveCovers() {
+    let list = [screenWindow(2, x: 99), screenWindow(1, x: 0)]
+    #expect(DetailWindowPolicy.isCovered(windowNumber: 1, frontToBack: list))
+}
+
+@Test func windowsThatDoNotHideAnythingAreIgnored() {
+    let list = [
+        screenWindow(2, x: 100),             // 只相鄰
+        screenWindow(3, x: 0, layer: 25),    // 其他層級（選單列等），叫到前面也蓋不過
+        screenWindow(4, x: 0, alpha: 0),     // 完全透明
+        screenWindow(1, x: 0),
+        screenWindow(5, x: 0),               // 在下面
+    ]
+    #expect(!DetailWindowPolicy.isCovered(windowNumber: 1, frontToBack: list))
+}
+
+@Test func pinnedWindowComparesWithinItsOwnLayer() {
+    let list = [screenWindow(2, x: 0, layer: 3), screenWindow(1, x: 0, layer: 3), screenWindow(3, x: 0)]
+    #expect(DetailWindowPolicy.isCovered(windowNumber: 1, frontToBack: list))
+}
+
+@Test func windowMissingFromScreenCountsAsCovered() {
+    #expect(DetailWindowPolicy.isCovered(windowNumber: 1, frontToBack: []))
+    #expect(DetailWindowPolicy.isCovered(windowNumber: 1, frontToBack: [screenWindow(2, x: 0)]))
+}
+
+@Test func resizeNeverGoesBelowMinimum() {
+    #expect(WindowPlacement.clampedSize(CGSize(width: 10, height: 10), minimum: minimum) == minimum)
+    #expect(WindowPlacement.clampedSize(CGSize(width: 900, height: 100), minimum: minimum)
+            == CGSize(width: 900, height: 360))
+    #expect(WindowPlacement.clampedSize(CGSize(width: 900, height: 700), minimum: minimum)
+            == CGSize(width: 900, height: 700))
 }
 
 @Test func fullSamplingNeedsOnScreenWindow() {

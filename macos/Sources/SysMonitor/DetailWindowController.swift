@@ -42,7 +42,8 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
             onCloseDetail: { [weak self] in self?.window.performClose(nil) },
             onQuitRequest: onQuitRequest)
         let host = NSHostingController(rootView: view)
-        host.sizingOptions = [] // 大小交給使用者，不隨內容改變
+        // 只讓內容決定最小尺寸（DetailView 的 minWidth／minHeight），其餘大小交給使用者
+        host.sizingOptions = [.minSize]
         window.contentViewController = host
         window.title = "系統資源監控"
         window.titleVisibility = .hidden // 標題由內容區顯示
@@ -57,8 +58,7 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
     /// 左鍵點圖示。
     func toggle(anchor: NSRect?) {
         let action = DetailWindowPolicy.iconClick(
-            isVisible: window.isVisible, isMiniaturized: window.isMiniaturized,
-            isActive: NSApp.isActive && window.isKeyWindow)
+            isVisible: window.isVisible, isMiniaturized: window.isMiniaturized, isCovered: isCovered)
         switch action {
         case .close: window.performClose(nil)
         case .show: show(anchor: anchor)
@@ -74,7 +74,25 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
             window.deminiaturize(nil)
         }
         window.makeKeyAndOrderFront(nil)
+        // 系統可能拒絕讓本程式成為作用中程式，仍要確保視窗在最上面
+        window.orderFrontRegardless()
         updateSampling(isVisible: true, isMiniaturized: false)
+    }
+
+    /// 向視窗伺服器查詢前後順序；只用編號、層級、範圍，不需要螢幕錄製權限。
+    private var isCovered: Bool {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return true }
+        let windows = list.compactMap { info -> ScreenWindow? in
+            guard let number = info[kCGWindowNumber as String] as? Int,
+                  let layer = info[kCGWindowLayer as String] as? Int,
+                  let alpha = info[kCGWindowAlpha as String] as? Double,
+                  let boundsInfo = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: boundsInfo)
+            else { return nil }
+            return ScreenWindow(number: number, layer: layer, bounds: bounds, alpha: alpha)
+        }
+        return DetailWindowPolicy.isCovered(windowNumber: window.windowNumber, frontToBack: windows)
     }
 
     private func place(anchor: NSRect?) {
@@ -89,11 +107,15 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
         }
         let restored = WindowPlacement.restoredFrame(
             window.frame,
-            minimumSize: window.frameRect(forContentRect: NSRect(origin: .zero, size: Self.minimumContentSize)).size,
+            minimumSize: minimumFrameSize,
             screens: NSScreen.screens.map(\.visibleFrame))
         if restored != window.frame {
             window.setFrame(restored, display: false)
         }
+    }
+
+    private var minimumFrameSize: NSSize {
+        window.frameRect(forContentRect: NSRect(origin: .zero, size: Self.minimumContentSize)).size
     }
 
     private func placeInitially(anchor: NSRect?) {
@@ -118,6 +140,10 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
     }
 
     // MARK: NSWindowDelegate
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        WindowPlacement.clampedSize(frameSize, minimum: minimumFrameSize)
+    }
 
     func windowWillClose(_ notification: Notification) {
         // 通知當下視窗仍回報可見，因此直接指定關閉後的狀態
