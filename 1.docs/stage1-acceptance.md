@@ -19,7 +19,8 @@
 
 | 項目 | 原因 |
 | :--- | :--- |
-| `./macos/test.sh`、`./macos/bundle.sh` 的 `swift build` 流程 | 沙箱內 Swift 建置服務無法寫入；沙箱外執行未獲允許 |
+| `./macos/test.sh` | 首次實機執行失敗（找不到 `TestingMacros`）；已補 plugin 路徑與 rpath，同樣參數在 `swiftc` 重現驗證通過，待實機重跑 |
+| `./macos/bundle.sh` 的 `swift build` 流程 | 沙箱內 Swift 建置服務無法寫入，尚未實機執行 |
 | 多磁碟區列舉 | 沙箱內系統回傳空清單，只走到根磁碟區備援 |
 | 網路速率與 `netstat` 比對 | 沙箱禁止 `netstat` |
 | CPU 與「活動監視器」比對、本程式耗能低於 2% | 需執行中的 App |
