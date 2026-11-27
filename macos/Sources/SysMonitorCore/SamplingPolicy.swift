@@ -34,6 +34,12 @@ public final class SettingsStore {
         set { defaults.set(newValue, forKey: "networkScaleMbps") }
     }
 
+    /// 明細視窗是否置頂，預設否。
+    public var isPinned: Bool {
+        get { defaults.object(forKey: "detailWindowPinned") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "detailWindowPinned") }
+    }
+
     private func value(_ key: String, allowed: [Double], fallback: Double) -> Double {
         guard let stored = defaults.object(forKey: key) as? Double, allowed.contains(stored) else { return fallback }
         return stored
