@@ -2,27 +2,25 @@
 
 - 日期：2026-11-27
 - 分支：`feat/macos-stage1`
-- 結論：**尚未通過驗收**。邏輯與資料讀取已驗證；畫面操作與 `swift test`／`swift build` 流程未驗證。
+- 結論：**尚未通過驗收**。建置、測試、封裝與資料讀取已驗證；畫面操作未驗證。
 
 ## 已驗證
 
 | 項目 | 方法 | 結果 |
 | :--- | :--- | :--- |
-| 單元測試 | `swiftc` 編譯 Core 與 Swift Testing 測試後執行 | 46／46 通過 |
-| 建置 | `swiftc -warnings-as-errors`（目標 macOS 13） | 0 錯誤、0 警告 |
-| 封裝 | `PREBUILT_BIN=… ./macos/bundle.sh`、`plutil`、`codesign --verify` | 通過，`LSUIElement = true` |
+| 單元測試 | `./macos/test.sh`，分別使用 Command Line Tools 與 Xcode 27.2（`DEVELOPER_DIR`） | 兩者皆 46／46 通過 |
+| 建置 | `./macos/bundle.sh`（`swift build -c release`，Command Line Tools） | 成功；僅有 `ld` 搜尋路徑不存在的警告 |
+| 封裝 | `plutil`、`codesign --verify` | 通過，`LSUIElement = true` |
 | 資料輸出 | App 內執行檔 `--dump-json` | CPU、RAM、網路、根磁碟區有值；GPU、電池、溫度為 `null` |
 | RAM | 與 `vm_stat` 換算值比對 3 次 | 差距 0.03% 以內 |
-| 磁碟容量 | 與 `df -k /` 比對 | 總量與可用量一致 |
+| 磁碟容量 | 與 `df -k /` 比對 | 總量一致；可用量多約 1.9 GB（程式採「重要用途可用容量」，含可清除空間） |
+| 多磁碟區列舉 | `--dump-json` | 列出根磁碟區與 4 個外接磁碟區 |
 
 ## 未驗證
 
 | 項目 | 原因 |
 | :--- | :--- |
-| `./macos/test.sh` | 首次實機執行失敗（找不到 `TestingMacros`）；已補 plugin 路徑與 rpath，同樣參數在 `swiftc` 重現驗證通過，待實機重跑 |
-| `./macos/bundle.sh` 的 `swift build` 流程 | 沙箱內 Swift 建置服務無法寫入，尚未實機執行 |
-| 多磁碟區列舉 | 沙箱內系統回傳空清單，只走到根磁碟區備援 |
-| 網路速率與 `netstat` 比對 | 沙箱禁止 `netstat` |
+| 網路速率與 `netstat` 比對 | 尚未做同一時段的差值比對 |
 | CPU 與「活動監視器」比對、本程式耗能低於 2% | 需執行中的 App |
 | 所有畫面操作 | 沙箱禁止開啟 App |
 
