@@ -31,14 +31,16 @@ public enum Calculations {
                           usedBytes: used, totalBytes: pages.totalBytes)
     }
 
-    /// 只比對前後都存在的介面；計數器倒退的方向記 0。interfaceName 為流量差值最大者。
+    /// 只比對前後都存在的介面（完全沒有則回傳 nil）；計數器倒退的方向記 0。interfaceName 為流量差值最大者。
     public static func networkRate(previous: [InterfaceCounter], current: [InterfaceCounter], elapsed: TimeInterval)
         -> (down: Double, up: Double, interfaceName: String)? {
-        guard elapsed > 0, let first = current.first else { return nil }
+        guard elapsed > 0 else { return nil }
         let old = Dictionary(previous.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         var down: UInt64 = 0, up: UInt64 = 0
+        let comparable = current.filter { old[$0.name] != nil }
+        guard let first = comparable.first else { return nil }
         var busiest = (name: first.name, bytes: UInt64(0))
-        for now in current {
+        for now in comparable {
             guard let before = old[now.name] else { continue }
             let received = now.received >= before.received ? now.received - before.received : 0
             let sent = now.sent >= before.sent ? now.sent - before.sent : 0

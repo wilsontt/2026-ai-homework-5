@@ -106,3 +106,12 @@ private func rawVolume(_ path: String, local: Bool = true, total: Int64? = 10,
     #expect(Calculations.volume(rawVolume("/Volumes/c", basic: -1)) == nil)
     #expect(Calculations.volume(rawVolume("/")) != nil)
 }
+
+@Test func networkWithNoCommonInterfaceIsUnknown() {
+    // 介面整組更換時沒有可比較的基準，不可回報 0
+    #expect(Calculations.networkRate(
+        previous: [.init(name: "en0", received: 10, sent: 10)],
+        current: [.init(name: "en5", received: 99, sent: 99)], elapsed: 1) == nil)
+    #expect(Calculations.networkRate(
+        previous: [], current: [.init(name: "en0", received: 1, sent: 1)], elapsed: 1) == nil)
+}

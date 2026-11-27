@@ -74,7 +74,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private func showMenu() {
-        popover.performClose(nil)
+        // 立即關閉（不跑動畫），隨後選「開啟明細」才不會被當成仍在顯示
+        popover.close()
         let menu = NSMenu()
         let open = NSMenuItem(title: "開啟明細", action: #selector(showDetail), keyEquivalent: "")
         let quit = NSMenuItem(title: "關閉常駐圖示／結束…", action: #selector(requestQuit), keyEquivalent: "")
@@ -91,7 +92,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     @objc private func requestQuit() { onQuitRequest() }
 
     func popoverDidClose(_ notification: Notification) {
-        // 關閉通知可能晚於重新開啟，以實際顯示狀態為準
-        engine.detailOpen = popover.isShown
+        // 下一輪再讀顯示狀態：通知當下可能尚未更新，也可能已重新開啟
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.engine.detailOpen = self.popover.isShown
+        }
     }
 }

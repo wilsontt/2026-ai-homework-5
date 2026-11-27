@@ -19,3 +19,11 @@ import Testing
 @Test func capacityUnitBoundaries() {
     #expect(Formatting.storage(999_990_000_000) == "1.00 TB")
 }
+
+@Test func smallVolumesUseMegabytes() {
+    #expect(Formatting.storage(0) == "0 MB")
+    #expect(Formatting.storage(10_000_000) == "10 MB")
+    #expect(Formatting.storage(999_400_000) == "999 MB")
+    #expect(Formatting.storage(999_600_000) == "1.0 GB")
+    #expect(Formatting.memory(524_288_000) == "500 MB")
+}

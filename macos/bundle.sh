@@ -14,7 +14,7 @@ if [[ -z "${BIN_PATH}" ]]; then
     "${BUILD[@]}" ${SWIFT_BUILD_FLAGS:-}
     BIN_PATH="$("${BUILD[@]}" ${SWIFT_BUILD_FLAGS:-} --show-bin-path)/${APP_NAME}"
 fi
-if [[ ! -x "${BIN_PATH}" ]]; then
+if [[ ! -f "${BIN_PATH}" || ! -x "${BIN_PATH}" ]]; then
     echo "錯誤：找不到執行檔 ${BIN_PATH}" >&2
     exit 1
 fi

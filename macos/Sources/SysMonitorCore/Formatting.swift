@@ -16,7 +16,10 @@ public enum Formatting {
     }
 
     private static func capacity(_ bytes: UInt64, base: Double) -> String {
-        let giga = Double(bytes) / (base * base * base)
+        let mega = Double(bytes) / (base * base)
+        // 不足 1 GB 用 MB，避免小型磁碟區顯示 0.0 GB
+        if mega.rounded() < base { return String(format: "%.0f MB", mega) }
+        let giga = mega / base
         // 999.95 GB 以上四捨五入會變成 1000.0 GB，改用 TB
         if giga < 999.95 { return String(format: "%.1f GB", giga) }
         return String(format: "%.2f TB", giga / base)
