@@ -1,9 +1,10 @@
 .DS_Store
-.local/
-Library/
+.claude/
+.superpowers/
 macos/.build/
-macos/.build-release/
 macos/dist/
 windows/dist/
-windows/SysMonitor.Web/bin/
-windows/SysMonitor.Web/obj/
+windows/**/bin/
+windows/**/obj/
+.local/
+Library/

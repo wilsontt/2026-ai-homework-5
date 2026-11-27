@@ -1,0 +1,199 @@
+# SysMonitor 設計文件（SDD 規格與技術設計）
+
+- 日期：2026-11-26
+- 狀態：**待核准**
+- 依據：`20261126_利用AI開發小工具構想.md`（下稱「構想原稿」）、`product_overview.md`、`implementation_plan.md`、`狀態用量圖.png`
+- 優先順序：構想原稿與本文件已定案事項 > `product_overview.md` > `implementation_plan.md`。實作面與舊計畫不同者，以本文件為準。上述三份既有文件不修改。
+
+標示 **〔提案〕** 的項目是撰寫者代為決定，核准本文件即視為同意。
+
+## 1. 目的
+
+讓使用者在電腦變卡、發燙、掉電快時，不開任何主視窗就能從選單列／工作列看到狀態，並在幾秒內找出佔用資源的 APP。
+
+## 2. 範圍
+
+### 目標
+
+1. 7 大監控項目：CPU、GPU、RAM、硬碟（每一個磁碟區）、網路、電池（電力模式與健康度）、溫度與風扇。
+2. 每個項目一條直向 9 階色條加數字。
+3. 點任一項目顯示前 10 名高佔比 APP。
+4. 免安裝；啟動只常駐選單列（macOS）或工作列（Windows），不開主視窗。
+5. 關閉明細不結束程式；關閉常駐圖示時詢問「結束」或「留下」。
+
+### 非目標
+
+安裝程式、歷史曲線與紀錄、警示通知、開機自動啟動、結束他人行程、遠端監控、自動更新、多語系、程式簽章與公證。
+
+### 反目標（出現即視為失敗）
+
+- 以假數據或 0 代替讀不到的數值。
+- 推估的排行榜未標示「推估」。
+- 要求管理員權限或 `sudo`。
+- 監控工具本身進入自己的耗能前幾名。
+
+## 3. 限制
+
+| 項目 | 內容 |
+| :--- | :--- |
+| 開發語言 | macOS：Swift；Windows：ASP.NET Core（.NET 8）+ Edge 獨立視窗 |
+| 相依 | 出貨程式零第三方套件（Microsoft 官方 SDK 與 runtime pack 不算） |
+| 權限 | 一般使用者權限 |
+| 開發機 | macOS 27.2、Swift 6.4.2、僅 Command Line Tools（無 Xcode、無 XCTest，有 Swift Testing）、.NET SDK 8 與 10 |
+| shell | 可能在 Rosetta（x86_64）下執行，Swift 指令需加 `arch -arm64` |
+| 驗收 | Windows 工作列與感測器只能在 Windows 11 實機驗收 |
+
+## 4. 方案比較
+
+| 方案 | 內容 | 取捨 | 結果 |
+| :--- | :--- | :--- | :--- |
+| 1. macOS 先行、分階段 | 先定共同規格，macOS 逐階段完成驗收，再做 Windows | 每階段可實機確認；Windows 較晚 | **採用** |
+| 2. 雙平台依功能同步 | 每個功能兩邊一起做 | 進度一致；Windows 錯誤累積 | 不採用 |
+| 3. 照舊計畫整套做 | 每個平台一次完成 | 缺少中途驗收點 | 不採用 |
+
+讀不到硬體數據的處理：採用「保留 7 大項，讀不到標示『無法讀取』，推估標示『推估』」；不採用「延後溫度與風扇」與「引入第三方感測套件（需管理員權限）」。
+
+## 5. 共同規格（兩平台一致）
+
+### 5.1 色條
+
+- 9 階，由上而下寬度對稱呈沙漏形。由下往上寬度比例：`1.00, 0.67, 0.49, 0.34, 0.25, 0.34, 0.49, 0.67, 1.00`。
+- 由下往上顏色：`#18B852, #4EC457, #92C95A, #C9C84A, #F7B93A, #F58B33, #F26D32, #EE5B35, #EB4D3D`；未點亮 `#535353`。
+- 點亮階數：數值夾在 0–100；小於 0.5 為 0；否則 `round(值 / 100 × 9)` 並限制在 1–9（0.5 進位）。
+- 數值讀不到時 9 階全灰。
+- 共用測試向量放在 `spec/hourglass.json`，兩平台測試讀同一份。〔提案〕
+
+### 5.2 明細列
+
+依序：CPU、GPU、RAM、各磁碟區、網路、電池、溫度與風扇。
+
+| 列 | 色條代表 | 大字數字 | 細項 |
+| :--- | :--- | :--- | :--- |
+| CPU | 總使用率 | % | User、System、核心數 |
+| GPU | 使用率 | % | 名稱 |
+| RAM | 使用率 | % | 已用／總量 |
+| 磁碟區（每個一列） | 容量使用率 | % | 名稱、已用／可用／總量 |
+| 網路 | 上下傳合計 ÷ 基準頻寬 | 合計速率 | ↓、↑、介面、基準（100 Mbps／1 Gbps） |
+| 電池〔提案〕 | **已消耗電量**（100 − 電量），電量越低越紅 | 電量 % | 健康度、循環次數、電力模式、供電狀態 |
+| 溫度與風扇〔提案〕 | 最高溫度，30°C 為 0、100°C 為 100，線性 | 最高溫 °C | CPU／GPU／硬碟溫度、風扇 RPM |
+
+- 無電池的機器顯示「此裝置無電池」；無風扇機型顯示「無風扇」。
+- 磁碟區只列本機與外接，不含網路磁碟與系統隱藏卷宗。〔提案〕
+
+### 5.3 資料模型
+
+兩平台 `--dump-json` 輸出相同結構（camelCase）：
+
+```text
+snapshot
+├─ timestamp
+├─ cpu      { usagePercent, userPercent, systemPercent, coreCount }
+├─ gpu      { name, usagePercent }
+├─ memory   { usagePercent, usedBytes, totalBytes }
+├─ volumes[]{ name, mountPath, usagePercent, usedBytes, freeBytes, totalBytes }
+├─ network  { interfaceName, downloadBytesPerSec, uploadBytesPerSec, usagePercent, scaleMbps }
+├─ battery  { present, chargePercent, healthPercent, cycleCount, powerMode, powerSource }
+└─ thermal  { cpuCelsius, gpuCelsius, diskCelsius, fans[]{ rpm }, hasFan }
+
+topApps
+└─ { category, isEstimate, note, apps[]{ name, pid, value, unit, share } }   // 最多 10 筆
+```
+
+讀不到的欄位一律為 `null`，畫面顯示「無法讀取」。
+
+### 5.4 前 10 名 APP
+
+- 同一 APP 的多個行程合併為一筆。
+- 點擊後在明細視窗內覆蓋顯示，有返回鈕；開啟期間每 3 秒更新。〔提案〕
+- 任何磁碟區列都顯示同一份「全機磁碟讀寫速率」排行，並註明不分磁碟區。〔提案〕
+- 因權限而看不到其他使用者或系統行程時，清單下方註明。
+
+| 類別 | macOS | Windows |
+| :--- | :--- | :--- |
+| CPU、RAM | 實測 | 實測 |
+| 磁碟 | 實測（限可讀取的行程） | 實測（同左） |
+| 網路 | 實測（`nettop`） | 推估：依 TCP 連線數 |
+| GPU | 能取得每行程數值則實測，否則推估（第 3 階段以試作確認） | 實測（PDH `GPU Engine`），不支援則「無法讀取」 |
+| 電池、溫度 | 推估：CPU 與磁碟活躍度 | 推估：同左 |
+
+### 5.5 生命週期
+
+| 操作 | 結果 |
+| :--- | :--- |
+| 啟動 | 只出現常駐圖示 |
+| 左鍵點圖示 | 開啟或收合明細 |
+| 右鍵點圖示 | 選單：「開啟明細」、「關閉常駐圖示／結束…」 |
+| 關閉明細 | 程式留下 |
+| 選「關閉常駐圖示／結束…」、明細內同名按鈕、macOS `⌘Q` | 對話框：「結束程式」／「留在選單列（工作列）」；預設與 `Esc` 為留下 |
+| 系統登出、關機 | 直接結束，不詢問 |
+| 重複啟動 | 只保留一個執行個體 |
+
+### 5.6 取樣
+
+- 取樣在背景執行緒，不阻塞介面。
+- 更新頻率 0.5／1／2／5 秒，預設 1 秒；網路基準預設 100 Mbps。兩項設定重開後保留。
+- 明細關閉時只取樣常駐圖示所需資料，每 2 秒一次。〔提案〕
+- 溫度、風扇、電池、磁碟區最快每 5 秒讀一次。〔提案〕
+- 明細關閉時，本程式平均 CPU 使用率目標低於 2%（單一核心計）。〔提案〕
+
+## 6. macOS 技術設計
+
+- Swift Package 分兩個 target：`SysMonitorCore`（採集、計算、資料模型，不依賴畫面）與 `SysMonitor`（AppKit／SwiftUI）。
+- 純計算（差值、百分比、色階、排行合併）與系統呼叫分離，以便用固定輸入測試。
+- 常駐：`NSStatusItem` + `NSPopover`，`LSUIElement = true`。選單列只顯示迷你色條與 CPU %，避免佔寬。〔提案〕
+- 打包：`macos/bundle.sh` 以 `swift build -c release` 建置（單一建置定義，不另寫 `swiftc` 參數），產出 ad-hoc 簽章的 `macos/dist/SysMonitor.app`。〔提案〕
+- 資料來源：
+
+| 資料 | 來源 |
+| :--- | :--- |
+| CPU、RAM | Mach `host_processor_info`、`host_statistics64` |
+| 磁碟區 | `FileManager.mountedVolumeURLs` |
+| 網路 | `sysctl` `NET_RT_IFLIST2`（64 位元計數器），實體介面 |
+| GPU | IOKit `IOAccelerator` 的 `PerformanceStatistics` |
+| 電池、電力模式 | IOKit `AppleSmartBattery`、`ProcessInfo`、`pmset` |
+| 溫度、風扇 | `IOHIDEventSystemClient`、`AppleSMC`（非公開介面，讀不到即 `null`） |
+| 排行榜 | `libproc`（`proc_pid_rusage`）、`nettop` |
+
+非公開介面可能隨 macOS 版本失效，因此集中在單一檔案並各自容錯。
+
+## 7. Windows 技術設計
+
+- 單一 ASP.NET Core 程式（`WinExe`，無黑框），內含本機服務、工作列圖示、採集。
+- 工作列圖示以 Win32 P/Invoke 實作（`Shell_NotifyIconW` 等）；檔案總管重啟後重新加入圖示。
+- 明細：Edge `--app` 視窗；已開啟則帶到前景；找不到 Edge 時改用預設瀏覽器。
+- 安全：只綁 `127.0.0.1`；每次啟動產生隨機權杖，所有 `/api/*` 需帶權杖並檢查 `Host` 標頭。預設埠 5288，被占用時改用空閒埠。〔提案〕
+- 靜態網頁嵌入執行檔，發佈為自包含單一檔 `windows/dist/SysMonitor.exe`（win-x64）。
+- 資料來源：CPU、RAM 用 kernel32；磁碟用 `DriveInfo`；網路用 `NetworkInterface`；GPU 用 `pdh.dll`；電池用 `GetSystemPowerStatus`、`PowerGetActiveScheme`；電池健康度、溫度、風扇以背景 PowerShell CIM 查詢（低頻、快取、有逾時）。
+- 非 Windows 平台只提供編譯與 `--dump-json` 結構檢查，硬體欄位回 `null`，不做替代數值。〔提案〕
+
+## 8. 開發階段與驗收條件
+
+| 階段 | 內容 | 驗收條件 |
+| :--- | :--- | :--- |
+| 0 | 提交舊版移除、`.gitignore`、確認 `swift test` 在僅有 Command Line Tools 時可用 | 一個示範測試通過 |
+| 1 | macOS：常駐、明細、結束詢問、CPU、RAM、磁碟區、網路 | 5.5 節逐項實機通過；數值與「活動監視器」相差在 5 個百分點內；每個磁碟區一列 |
+| 2 | macOS：GPU、電池、溫度與風扇 | 欄位為實測值或「無法讀取」；電池健康度與系統資訊相差在 3 個百分點內 |
+| 3 | macOS：排行榜 | 7 類皆可開啟；推估類別有標示；以高負載程式驗證其進入 CPU 前 3 名 |
+| 4a–4c | Windows：依 1–3 同樣順序 | 開發機：建置 0 警告、測試通過、`--dump-json` 結構一致；Windows 11 實機由使用者依清單驗收 |
+| 5 | 重寫 `README.md`、`CLAUDE.md` | 與實際指令一致 |
+
+每階段結束時建置 0 錯誤 0 警告、測試通過、本機提交一次（不推送遠端），經使用者確認再進下一階段。
+
+## 9. 測試
+
+- macOS：Swift Testing，測 `SysMonitorCore`。
+- Windows：獨立測試專案，允許使用 xUnit（僅測試用，不進出貨程式）。〔提案〕
+- 網頁端色階邏輯：以 Node 內建 `node --test` 讀 `spec/hourglass.json` 驗證。〔提案〕
+- 涵蓋：色階向量、差值與計數器歸零、單位換算、排行合併與取前 10、`null` 序列化、API 權杖拒絕。
+- 常駐圖示與對話框以人工清單驗收。
+
+## 10. 交付與已知限制
+
+- 交付兩個免安裝產物：`SysMonitor.app` 與 `SysMonitor.exe`。
+- 未簽章公證，經網路下載後首次開啟會被 Gatekeeper／SmartScreen 攔下，需手動允許。
+- Windows 多數機器在一般權限下讀不到 CPU 溫度與風扇轉速。
+- 從 macOS 交叉發佈 Windows 單一執行檔，需下載 Microsoft runtime pack；於階段 4a 開頭確認可行。
+
+## 11. 留給實作者決定
+
+版面間距與字級、類別與檔案切分、PowerShell 查詢語法、圖示繪製細節。
