@@ -1,0 +1,155 @@
+import Foundation
+import Testing
+@testable import SysMonitorCore
+
+private final class FakeSource: MetricsSource {
+    var ticks: [CPUTicks]? = [.init(user: 0, system: 0, idle: 0, nice: 0)]
+    var pages: MemoryPages? = .init(internalPages: 50, purgeable: 0, wired: 0, compressed: 0, pageSize: 1, totalBytes: 100)
+    var counters: [InterfaceCounter]? = [.init(name: "en0", received: 0, sent: 0)]
+    var rawVolumes = [FakeSource.volume("/"), FakeSource.volume("/Volumes/USB")]
+    private(set) var volumeCalls = 0
+    private(set) var networkCalls = 0
+    private(set) var memoryCalls = 0
+
+    static func volume(_ path: String) -> RawVolume {
+        .init(name: path, mountPath: path, isLocal: true, totalBytes: 100,
+              importantAvailableBytes: nil, basicAvailableBytes: 40)
+    }
+
+    func cpuTicks() -> [CPUTicks]? { ticks }
+    func memoryPages() -> MemoryPages? { memoryCalls += 1; return pages }
+    func interfaceCounters() -> [InterfaceCounter]? { networkCalls += 1; return counters }
+    func volumes() -> [RawVolume] { volumeCalls += 1; return rawVolumes }
+
+    func advance() {
+        ticks = ticks?.map { .init(user: $0.user &+ 30, system: $0.system &+ 20, idle: $0.idle &+ 50, nice: 0) }
+        counters = counters?.map { .init(name: $0.name, received: $0.received + 1000, sent: $0.sent + 500) }
+    }
+}
+
+private final class Clock {
+    var time = Date(timeIntervalSince1970: 0)
+}
+
+private func makeSampler() -> (Sampler, FakeSource, Clock) {
+    let source = FakeSource()
+    let clock = Clock()
+    return (Sampler(source: source, now: { clock.time }), source, clock)
+}
+
+@Test func firstSampleHasNoRates() {
+    let (sampler, _, _) = makeSampler()
+    let s = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(s.cpu.usagePercent == nil)
+    #expect(s.network.downloadBytesPerSec == nil)
+    #expect(s.network.uploadBytesPerSec == nil)
+    #expect(s.network.usagePercent == nil)
+    #expect(s.memory.usedBytes == 50)
+    #expect(s.volumes.count == 2)
+}
+
+@Test func secondSampleHasRates() {
+    let (sampler, source, clock) = makeSampler()
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.advance()
+    clock.time += 1
+    let s = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(s.cpu.usagePercent == 50)
+    #expect(s.cpu.userPercent == 30)
+    #expect(s.cpu.systemPercent == 20)
+    #expect(s.network.downloadBytesPerSec == 1000)
+    #expect(s.network.uploadBytesPerSec == 500)
+    #expect(s.network.interfaceName == "en0")
+    let expected12500000: Double = 1500.0 / 12_500_000.0 * 100
+    #expect(abs((s.network.usagePercent ?? -1) - expected12500000) < 1e-9)
+}
+
+@Test func staleNetworkSampleIsDiscarded() {
+    let (sampler, source, clock) = makeSampler()
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.advance()
+    clock.time += 11
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).network.downloadBytesPerSec == nil)
+    source.advance()
+    clock.time += 1
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).network.downloadBytesPerSec == 1000)
+}
+
+@Test func iconOnlySkipsOtherSources() {
+    let (sampler, source, _) = makeSampler()
+    let s = sampler.sample(scope: .iconOnly, scaleMbps: 100)
+    #expect(source.volumeCalls == 0)
+    #expect(source.networkCalls == 0)
+    #expect(source.memoryCalls == 0)
+    #expect(s.volumes.isEmpty)
+    #expect(s.memory.usedBytes == nil)
+}
+
+@Test func volumesCachedForFiveSeconds() {
+    let (sampler, source, clock) = makeSampler()
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.rawVolumes.removeLast()
+    clock.time += 4.9
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).volumes.count == 2)
+    #expect(source.volumeCalls == 1)
+    clock.time += 0.1
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).volumes.count == 1)
+    #expect(source.volumeCalls == 2)
+}
+
+@Test func clockMovingBackwardsRefreshesVolumes() {
+    let (sampler, source, clock) = makeSampler()
+    clock.time += 1000
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    clock.time -= 600
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(source.volumeCalls == 2)
+}
+
+@Test func failedSourceYieldsNil() {
+    let (sampler, source, clock) = makeSampler()
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.ticks = nil
+    source.pages = nil
+    source.counters = nil
+    clock.time += 1
+    let s = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(s.cpu.usagePercent == nil)
+    #expect(s.memory.usedBytes == nil)
+    #expect(s.memory.totalBytes == ProcessInfo.processInfo.physicalMemory)
+    #expect(s.network.interfaceName == nil)
+    #expect(s.network.downloadBytesPerSec == nil)
+}
+
+@Test func noInterfacesYieldsNil() {
+    let (sampler, source, _) = makeSampler()
+    source.counters = []
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).network.interfaceName == nil)
+}
+
+@Test func unimplementedSectionsAreUnavailable() {
+    let (sampler, _, _) = makeSampler()
+    let s = sampler.sample(scope: .full, scaleMbps: 1000)
+    #expect(s.gpu == .unavailable)
+    #expect(s.battery == .unavailable)
+    #expect(s.thermal == .unavailable)
+    #expect(s.network.scaleMbps == 1000)
+}
+
+@Test func backToBackSampleReusesRates() {
+    // 使用者切換設定會立刻重新取樣；間隔過短時沿用上次速率，不可變成無法讀取或暴衝
+    let (sampler, source, clock) = makeSampler()
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.advance()
+    clock.time += 1
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    clock.time += 0.01
+    let s = sampler.sample(scope: .full, scaleMbps: 1000)
+    #expect(s.cpu.usagePercent == 50)
+    #expect(s.network.downloadBytesPerSec == 1000)
+    let expected125000000: Double = 1500.0 / 125_000_000.0 * 100
+    #expect(abs((s.network.usagePercent ?? -1) - expected125000000) < 1e-9)
+    source.advance()
+    clock.time += 0.99
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).network.downloadBytesPerSec == 1000)
+}

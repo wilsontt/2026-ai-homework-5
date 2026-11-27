@@ -34,3 +34,11 @@ public struct RawVolume: Equatable {
         (self.importantAvailableBytes, self.basicAvailableBytes) = (importantAvailableBytes, basicAvailableBytes)
     }
 }
+
+/// 系統原始資料來源；讀取失敗回傳 nil（磁碟區回傳空陣列）。
+public protocol MetricsSource {
+    func cpuTicks() -> [CPUTicks]?
+    func memoryPages() -> MemoryPages?
+    func interfaceCounters() -> [InterfaceCounter]?
+    func volumes() -> [RawVolume]
+}
