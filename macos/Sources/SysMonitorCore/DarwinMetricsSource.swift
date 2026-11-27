@@ -81,22 +81,24 @@ public struct DarwinMetricsSource: MetricsSource {
 
     public func volumes() -> [RawVolume] {
         let keys: [URLResourceKey] = [
-            .volumeNameKey, .volumeIsLocalKey, .volumeTotalCapacityKey,
+            .volumeNameKey, .volumeTotalCapacityKey,
             .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
         ]
         let mounted = FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
+            includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
         // 系統不給清單時（例如受限環境）至少回報根磁碟區
         let urls = mounted.isEmpty ? [URL(fileURLWithPath: "/")] : mounted
         return urls.compactMap { url in
             var url = url
             url.removeAllCachedResourceValues()
-            // 讀取途中被退出的磁碟區直接略過
-            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
+            // 先確認是否本機：無回應的網路磁碟查容量可能長時間卡住取樣
+            guard (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == true,
+                  // 讀取途中被退出的磁碟區直接略過
+                  let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
             return RawVolume(
                 name: values.volumeName ?? url.lastPathComponent,
                 mountPath: url.path,
-                isLocal: values.volumeIsLocal ?? false,
+                isLocal: true,
                 totalBytes: values.volumeTotalCapacity.map(Int64.init),
                 importantAvailableBytes: values.volumeAvailableCapacityForImportantUsage,
                 basicAvailableBytes: values.volumeAvailableCapacity.map(Int64.init))

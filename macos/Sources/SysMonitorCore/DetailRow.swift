@@ -67,3 +67,21 @@ public enum DetailRows {
         percent.map { String(format: "%.0f%%", $0) } ?? unavailableText
     }
 }
+
+public enum StatusText {
+    /// 選單列文字（只放 CPU，避免佔寬）。
+    public static func title(cpuPercent: Double?) -> String {
+        cpuPercent.map { String(format: "CPU %.0f%%", $0) } ?? "CPU --"
+    }
+}
+
+/// 選單列外觀；相等代表不需重繪。
+public struct StatusAppearance: Equatable {
+    public let title: String
+    public let litCount: Int
+
+    public init(cpuPercent: Double?) {
+        title = StatusText.title(cpuPercent: cpuPercent)
+        litCount = Hourglass.litCount(cpuPercent)
+    }
+}

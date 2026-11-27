@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import SysMonitorCore
 
 if CommandLine.arguments.contains("--dump-json") {
@@ -15,4 +15,9 @@ if CommandLine.arguments.contains("--dump-json") {
         exit(1)
     }
 }
-print("SysMonitor")
+let app = NSApplication.shared
+// NSApplication.delegate 是弱參照，需在此持有
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

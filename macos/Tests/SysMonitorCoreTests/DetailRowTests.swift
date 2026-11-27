@@ -48,3 +48,18 @@ private func snapshot(available: Bool, scale: Double = 100) -> Snapshot {
     #expect(rows[1].details == ["無法讀取", "總量 16.0 GB"])
     #expect(rows[4].details == ["無法讀取", "無法讀取", "無法讀取 · 基準 100 Mbps"])
 }
+
+@Test func statusTitle() {
+    #expect(StatusText.title(cpuPercent: 7.4) == "CPU 7%")
+    #expect(StatusText.title(cpuPercent: 100) == "CPU 100%")
+    #expect(StatusText.title(cpuPercent: nil) == "CPU --")
+}
+
+@Test func statusRedrawsWhenOnlyBarLevelChanges() {
+    // 16.6% 與 16.7% 文字相同（17%）但色階不同（1 與 2），圖示必須更新
+    let a = StatusAppearance(cpuPercent: 16.6)
+    let b = StatusAppearance(cpuPercent: 16.7)
+    #expect(a.title == b.title)
+    #expect(a != b)
+    #expect(StatusAppearance(cpuPercent: 20.1) == StatusAppearance(cpuPercent: 20.2))
+}
