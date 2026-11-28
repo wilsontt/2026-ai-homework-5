@@ -1,21 +1,17 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- 讓 macOS 開發機能建置與發佈 -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- 單一執行檔：不產生 web.config 與靜態資源清單 -->
-    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
-    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="SysMonitor.Tests" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- 網頁嵌入執行檔，不另外複製 -->
-    <Content Remove="wwwroot/**" />
-    <EmbeddedResource Include="wwwroot/**" LogicalName="wwwroot/%(Filename)%(Extension)" />
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SysMonitor.Core/SysMonitor.Core.csproj" />
   </ItemGroup>

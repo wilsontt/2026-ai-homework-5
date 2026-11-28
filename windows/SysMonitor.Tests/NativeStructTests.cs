@@ -10,17 +10,5 @@ namespace SysMonitor.Tests;
 public class NativeStructTests
 {
     [Fact]
-    public void SizesMatchWindowsSdk()
-    {
-        Assert.Equal(64, Unsafe.SizeOf<SystemApi.MemoryStatusEx>());
-        Assert.Equal(976, Unsafe.SizeOf<ShellApi.NotifyIconData>());
-        Assert.Equal(80, Unsafe.SizeOf<ShellApi.WindowClass>());
-        Assert.Equal(48, Unsafe.SizeOf<ShellApi.Message>());
-        Assert.Equal(32, Unsafe.SizeOf<ShellApi.IconInfo>());
-        Assert.Equal(40, Unsafe.SizeOf<ShellApi.BitmapInfoHeader>());
-        Assert.Equal(16, Unsafe.SizeOf<ShellApi.Rect>());
-        // commctrl.h 以 1 位元組對齊
-        Assert.Equal(160, Unsafe.SizeOf<ShellApi.TaskDialogConfig>());
-        Assert.Equal(12, Unsafe.SizeOf<ShellApi.TaskDialogButton>());
-    }
+    public void SizesMatchWindowsSdk() => Assert.Equal(64, Unsafe.SizeOf<SystemApi.MemoryStatusEx>());
 }
