@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.4（Swift 5 語言模式）、Swift Package Manager、AppKit、SwiftUI、Swift Testing；零第三方套件。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md`
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md`
 
 本計畫只涵蓋第 0、1 階段。第 2、3、4、5 階段各自在前一階段驗收後另寫計畫。
 
@@ -414,7 +414,7 @@ Expected: 無視窗、無 Dock 圖示；選單列出現圖示；面板列出每�
 ### Task 9: 第 1 階段驗收
 
 **Files:**
-- Create: `1.docs/stage1-acceptance.md`（逐項結果與實測值）
+- Create: `1.docs/acceptance/stage1-acceptance.md`（逐項結果與實測值）
 
 - [ ] **Step 1: 乾淨建置** — `rm -rf macos/.build macos/dist && ./macos/test.sh && ./macos/bundle.sh`：0 錯誤、0 警告、測試全過。
 - [ ] **Step 2: 數值比對** — 開啟 App，與「活動監視器」比較 CPU、RAM（各取 3 次，差距 5 個百分點內）；磁碟區與 `df -H` 比較；下載一個大檔確認 ↓ 速率上升。

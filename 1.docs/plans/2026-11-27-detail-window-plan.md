@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift（Swift 5 模式）、AppKit、SwiftUI、Swift Testing。
 
-**Spec:** `1.docs/2026-11-27-detail-window-design.md`
+**Spec:** `1.docs/analysis/2026-11-27-detail-window-design.md`
 
 ## Global Constraints
 
@@ -88,7 +88,7 @@
 ### Task 3: 驗證與文件
 
 **Files:**
-- Modify: `1.docs/2026-11-26-sysmonitor-design.md`（5.5、5.6、6 節）、`1.docs/stage1-acceptance.md`、`1.docs/2026-11-27-detail-window-design.md`（狀態改「已核准」）
+- Modify: `1.docs/analysis/2026-11-26-sysmonitor-design.md`（5.5、5.6、6 節）、`1.docs/acceptance/stage1-acceptance.md`、`1.docs/analysis/2026-11-27-detail-window-design.md`（狀態改「已核准」）
 
 - [ ] **Step 1:** Run: `./macos/test.sh && ./macos/bundle.sh`（沙箱外）；Expected: 57 tests passed、封裝完成。
 - [ ] **Step 2:** 更新文件；驗收清單第 2、3、6、7、15 項改為視窗行為，並加入設計文件第 8 節項目與「置頂中要求結束，對話框在最上層」。

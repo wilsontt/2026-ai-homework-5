@@ -8,7 +8,7 @@
 
 **Tech Stack:** C#、.NET 10、Windows Forms、`ntdll`、`pdh.dll`、`iphlpapi.dll`、xUnit。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md` §5.3、§5.4、§7
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md` §5.3、§5.4、§7
 
 ## Global Constraints
 
@@ -109,7 +109,7 @@ public static RankingPage RankingLayout.Compute(int clientWidth, IReadOnlyList<C
 
 ### Task 5: 規格與驗收清單
 
-**Files:** Modify `1.docs/2026-11-26-sysmonitor-design.md`（§5.4 Windows 欄：磁碟改推估、單位與合併規則）；Create `1.docs/stage4c-acceptance.md`
+**Files:** Modify `1.docs/analysis/2026-11-26-sysmonitor-design.md`（§5.4 Windows 欄：磁碟改推估、單位與合併規則）；Create `1.docs/acceptance/stage4c-acceptance.md`
 
 - [ ] **Step 1:** 清單（Windows 11、2016 兩欄）：7 類可開啟與返回、推估標示、`powershell` 迴圈高負載進 CPU 前 3、各核心環數量與工作管理員一致、複製大檔上磁碟榜、播放影片時 GPU（2016 預期「無法讀取」）、下載程式在網路榜、快速切換與關窗重開、最小視窗可捲動、清單開啟 60 秒的 CPU 使用率、`--dump-json` 回傳。
 - [ ] **Step 2:** Commit `docs: add Windows stage 4c acceptance checklist`

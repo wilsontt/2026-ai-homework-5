@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift（Swift 5 模式）、IOKit、`pmset`、Swift Testing。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md`（5.2、5.3、5.6、6、8 節）
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md`（5.2、5.3、5.6、6、8 節）
 
 ## Global Constraints
 
@@ -78,4 +78,4 @@
 
 ### Task 4: 文件與自我審查
 
-- [ ] 建立 `1.docs/stage2-acceptance.md`；主設計第 6 節資料來源改為 SMC；`git diff` 自我審查。
+- [ ] 建立 `1.docs/acceptance/stage2-acceptance.md`；主設計第 6 節資料來源改為 SMC；`git diff` 自我審查。

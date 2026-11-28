@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift（SwiftPM tools 5.9、macOS 13）、Swift Testing、`libproc`、IOKit `AGXDeviceUserClient`、`/usr/bin/nettop`、SwiftUI。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md` §5.3、§5.4、§8
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md` §5.3、§5.4、§8
 
 ## Global Constraints
 
@@ -185,8 +185,8 @@ public final class TopSampler {   // 非執行緒安全
 ### Task 5: 文件與驗收清單
 
 **Files:**
-- Create: `1.docs/stage3-acceptance.md`
-- Modify: `1.docs/2026-11-26-sysmonitor-design.md`（§5.4 GPU 定為實測、推估公式、CPU 百分比定義；§10 加接收計數限制）
+- Create: `1.docs/acceptance/stage3-acceptance.md`
+- Modify: `1.docs/analysis/2026-11-26-sysmonitor-design.md`（§5.4 GPU 定為實測、推估公式、CPU 百分比定義；§10 加接收計數限制）
 
 - [ ] **Step 1:** 更新主規格。
 - [ ] **Step 2:** 驗收清單：①7 類皆可開啟 ②推估類別有標示 ③4 個 `yes` 進 CPU 前 3 ④拷貝大檔時 Finder 或其服務行程出現在磁碟榜 ⑤播放影片時 GPU 榜有數值 ⑥下載時網路榜有數值 ⑦快速切換類別、清單開啟中關窗再開，畫面正確 ⑧最窄視窗 10 筆可捲動 ⑨清單開啟 60 秒的本程式 CPU 使用率（記錄數值）。

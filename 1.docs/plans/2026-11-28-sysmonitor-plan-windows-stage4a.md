@@ -8,7 +8,7 @@
 
 **Tech Stack:** C#、.NET 10、ASP.NET Core minimal API、Win32 P/Invoke、原生 HTML／CSS／JS、xUnit（僅測試）。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md` §5、§7、§8
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md` §5、§7、§8
 
 ## Global Constraints
 
@@ -132,7 +132,7 @@ public sealed class SettingsStore(string path)   // RefreshInterval 0.5/1/2/5 �
 
 ### Task 8: 驗收清單
 
-**Files:** Create `1.docs/stage4a-acceptance.md`
+**Files:** Create `1.docs/acceptance/stage4a-acceptance.md`
 
 - [ ] **Step 1:** 清單分 Windows 11、Server 2016 兩欄：啟動無黑框無主視窗、圖示與提示、左鍵三種情況、右鍵選單、置頂、最小尺寸、欄數、關閉三種方式、結束對話框（按鈕、`Esc`、登出）、重開保留設定、重複啟動、重啟檔案總管、CPU／RAM 與工作管理員相差 5 個百分點內、每個磁碟區一列、下載時速率上升、關窗 60 秒後 CPU 使用率低於 2%、`--dump-json` 輸出存檔回傳；Server 2016 另加未裝 Edge 的提示、遠端桌面兩個使用者各自執行。
 - [ ] **Step 2:** Commit `docs: add Windows stage 4a acceptance checklist`

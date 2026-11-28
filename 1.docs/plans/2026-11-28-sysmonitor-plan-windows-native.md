@@ -8,7 +8,7 @@
 
 **Tech Stack:** C#、.NET 10、Windows Forms（`net10.0-windows`、`EnableWindowsTargeting`）、xUnit。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md` §5、§7
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md` §5、§7
 
 ## Global Constraints
 
@@ -84,7 +84,7 @@ public PixelRect? WindowBounds { get; set; }
 
 ### Task 5: 文件與驗收清單
 
-**Files:** Modify `1.docs/stage4a-acceptance.md`
+**Files:** Modify `1.docs/acceptance/stage4a-acceptance.md`
 
 - [ ] **Step 1:** 清單改版：移除 Edge 與網頁項目，加入「重開後保留大小位置」「拔除螢幕後可見」「150% 顯示比例」「Server 2016 無需安裝任何軟體即可開啟」；Windows 11 與 2016 兩欄結果清空（畫面全部重驗），保留舊版回報紀錄。
 - [ ] **Step 2:** Commit `docs: reset stage 4a acceptance for the native window`

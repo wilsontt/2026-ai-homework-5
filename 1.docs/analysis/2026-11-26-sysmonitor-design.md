@@ -1,8 +1,8 @@
 # SysMonitor 設計文件（SDD 規格與技術設計）
 
 - 日期：2026-11-26
-- 狀態：**待核准**
-- 依據：`20261126_利用AI開發小工具構想.md`（下稱「構想原稿」）、`product_overview.md`、`implementation_plan.md`、`狀態用量圖.png`
+- 狀態：**已核准**；階段 0–4 已實作，人工驗收全部通過（2026-11-28，見 [驗收紀錄](../acceptance/)）
+- 依據：`20261126_利用AI開發小工具構想.md`（下稱「構想原稿」）、`product_overview.md`、`../plans/implementation_plan.md`、`狀態用量圖.png`
 - 優先順序：構想原稿與本文件已定案事項 > `product_overview.md` > `implementation_plan.md`。實作面與舊計畫不同者，以本文件為準。上述三份既有文件不修改。
 
 標示 **〔提案〕** 的項目是撰寫者代為決定，核准本文件即視為同意。

@@ -8,7 +8,7 @@
 
 **Tech Stack:** C#、.NET 10、`kernel32`、`powrprof`、`setupapi`、`pdh.dll`、`Microsoft.Win32.Registry`、xUnit。
 
-**Spec:** `1.docs/2026-11-26-sysmonitor-design.md` §5.2、§5.3、§5.6、§7
+**Spec:** `1.docs/analysis/2026-11-26-sysmonitor-design.md` §5.2、§5.3、§5.6、§7
 
 ## Global Constraints
 
@@ -98,7 +98,7 @@ public static ThermalInfo Sensors.Thermal(IReadOnlyList<double>? zonesKelvin);
 
 ### Task 3: 規格與驗收清單
 
-**Files:** Modify `1.docs/2026-11-26-sysmonitor-design.md`（§7.3 刪除 PowerShell 例外；§7.4 三列改為上表來源；§7.5、§10 註明溫度為熱區推估、`--dump-json` 的 `cpuCelsius` 在 Windows 是熱區溫度）；Create `1.docs/stage4b-acceptance.md`
+**Files:** Modify `1.docs/analysis/2026-11-26-sysmonitor-design.md`（§7.3 刪除 PowerShell 例外；§7.4 三列改為上表來源；§7.5、§10 註明溫度為熱區推估、`--dump-json` 的 `cpuCelsius` 在 Windows 是熱區溫度）；Create `1.docs/acceptance/stage4b-acceptance.md`
 
 - [ ] **Step 1:** 清單（Windows 11、2016 兩欄）：顯示卡名稱與裝置管理員一致；電池列（筆電：電量與系統相差 2 個百分點內、插拔電源 10 秒內更新、切換電源方案；桌機與伺服器：「此裝置無電池」）；健康度與 `powercfg /batteryreport` 相差 3 個百分點內或「無法讀取」；溫度列顯示推估值或「無法讀取」；風扇「無法讀取」；最小視窗文字不重疊；`--dump-json` 回傳。
 - [ ] **Step 2:** Commit `docs: add Windows stage 4b acceptance checklist`
