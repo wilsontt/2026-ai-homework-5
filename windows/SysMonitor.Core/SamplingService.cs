@@ -68,7 +68,10 @@ public sealed class SamplingService(Sampler sampler, SettingsStore settings)
     {
         while (!cancellation.IsCancellationRequested)
         {
-            var delay = Tick();
+            TimeSpan delay;
+            try { delay = Tick(); }
+            // 單次取樣失敗不可讓背景迴圈停掉，下一輪再試
+            catch (Exception) { delay = TimeSpan.FromSeconds(SettingsStore.DefaultInterval); }
             try { await _wake.WaitAsync(delay, cancellation); }
             catch (OperationCanceledException) { return; }
         }

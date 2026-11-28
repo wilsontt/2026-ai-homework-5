@@ -120,3 +120,19 @@ public class ShellPolicyTests
         ], arguments);
     }
 }
+
+public class EmptyWindowTests
+{
+    // 桌面上常有寬或高為 0 的輔助視窗，不可讓明細視窗永遠算「被蓋住」
+    [Fact]
+    public void EmptyWindowsAboveDoNotCover()
+    {
+        var target = new ScreenWindow(1, new PixelRect(0, 0, 100, 100), false, true);
+        foreach (var empty in new[] { new PixelRect(10, 50, 10, 50), new PixelRect(10, 0, 90, 0) })
+        {
+            Assert.False(DetailWindowPolicy.IsCovered(1, [new ScreenWindow(2, empty, false, true), target]));
+        }
+        Assert.False(DetailWindowPolicy.IsCovered(1,
+            [new ScreenWindow(2, new PixelRect(50, 10, 50, 90), false, true), target]));
+    }
+}

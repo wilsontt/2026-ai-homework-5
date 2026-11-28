@@ -8,3 +8,10 @@ public static class QuitPolicy
     public static QuitDecision Decide(bool systemInitiated, bool dialogOpen) =>
         systemInitiated ? QuitDecision.Terminate : dialogOpen ? QuitDecision.Ignore : QuitDecision.Ask;
 }
+
+public static class StatusText
+{
+    /// <summary>工作列圖示的提示文字。</summary>
+    public static string Title(double? cpuPercent) => cpuPercent is { } value && double.IsFinite(value)
+        ? $"CPU {Math.Round(value, MidpointRounding.AwayFromZero):F0}%" : "CPU --";
+}

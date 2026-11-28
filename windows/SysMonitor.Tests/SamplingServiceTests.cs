@@ -49,3 +49,33 @@ public sealed class SamplingServiceTests : IDisposable
         Assert.Empty(service.Rows()); // 重新開啟時不顯示舊資料
     }
 }
+
+public class SamplingLoopTests
+{
+    private sealed class ThrowingSource : IMetricsSource
+    {
+        public int Calls;
+        public IReadOnlyList<CpuTimes>? CpuTimes() => ++Calls == 1 ? throw new InvalidOperationException() : null;
+        public IReadOnlyList<string?> CoreKinds() => [];
+        public MemoryStatus? Memory() => null;
+        public IReadOnlyList<InterfaceCounter>? Interfaces() => null;
+        public IReadOnlyList<RawVolume> Volumes() => [];
+    }
+
+    [Fact]
+    public async Task LoopSurvivesAFailedSample()
+    {
+        var folder = Directory.CreateTempSubdirectory("sysmonitor").FullName;
+        var service = new SamplingService(new Sampler(new ThrowingSource(), () => DateTimeOffset.UtcNow),
+                                          new SettingsStore(Path.Combine(folder, "s.json")));
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var published = new TaskCompletionSource();
+        service.Updated += _ => published.TrySetResult();
+        var loop = service.RunAsync(cancellation.Token);
+        service.Wake();
+        await published.Task.WaitAsync(cancellation.Token);
+        await cancellation.CancelAsync();
+        await loop;
+        Directory.Delete(folder, true);
+    }
+}

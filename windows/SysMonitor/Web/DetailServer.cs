@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -43,7 +44,8 @@ public sealed class DetailServer : IAsyncDisposable
         {
             return await Start(preferredPort, sampling, settings, host);
         }
-        catch (IOException) when (preferredPort != 0)
+        // 被占用丟 IOException；埠在系統保留範圍時（Hyper-V 主機常見）丟 SocketException
+        catch (Exception e) when (preferredPort != 0 && e is IOException or SocketException)
         {
             return await Start(0, sampling, settings, host);
         }

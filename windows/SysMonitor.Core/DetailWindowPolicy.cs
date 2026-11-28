@@ -6,8 +6,10 @@ public record struct PixelSize(int Width, int Height);
 
 public record struct PixelRect(int Left, int Top, int Right, int Bottom)
 {
+    private readonly bool IsEmpty => Right <= Left || Bottom <= Top;
+
     public readonly bool Overlaps(PixelRect other) =>
-        Left < other.Right && other.Left < Right && Top < other.Bottom && other.Top < Bottom;
+        !IsEmpty && !other.IsEmpty && Left < other.Right && other.Left < Right && Top < other.Bottom && other.Top < Bottom;
 }
 
 public record ScreenWindow(nint Handle, PixelRect Bounds, bool IsTopmost, bool IsVisible);

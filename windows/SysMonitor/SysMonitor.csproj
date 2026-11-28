@@ -9,6 +9,9 @@
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SysMonitor.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- 網頁嵌入執行檔，不另外複製 -->
     <Content Remove="wwwroot/**" />
     <EmbeddedResource Include="wwwroot/**" LogicalName="wwwroot/%(Filename)%(Extension)" />
