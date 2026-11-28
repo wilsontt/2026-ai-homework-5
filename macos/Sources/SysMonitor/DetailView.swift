@@ -87,8 +87,11 @@ struct DetailView: View {
 private struct MetricRowView: View {
     let row: DetailRow
 
+    /// 文字欄固定寬度：數字緊跟在後面並上下對齊，不隨欄寬被推到最右邊
+    private static let textWidth: CGFloat = 116
+
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             HourglassMeter(percent: row.percent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
@@ -103,13 +106,13 @@ private struct MetricRowView: View {
                         .minimumScaleFactor(0.8)
                 }
             }
-            Spacer(minLength: 4)
+            .frame(width: Self.textWidth, alignment: .leading)
             Text(row.value)
                 .font(.system(size: row.percent == nil ? 13 : 22, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundColor(HourglassMeter.accentColor(for: row.percent))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .layoutPriority(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)
     }

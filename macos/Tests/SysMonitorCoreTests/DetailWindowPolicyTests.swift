@@ -18,13 +18,13 @@ private let minimum = CGSize(width: 320, height: 360)
 }
 
 @Test func iconClickClosesOnlyUncoveredWindow() {
-    func click(_ visible: Bool, _ miniaturized: Bool, _ covered: Bool) -> IconClickAction {
-        DetailWindowPolicy.iconClick(isVisible: visible, isMiniaturized: miniaturized, isCovered: covered)
+    func click(_ visible: Bool, _ covered: Bool) -> IconClickAction {
+        DetailWindowPolicy.iconClick(isVisible: visible, isCovered: covered)
     }
-    #expect(click(true, false, false) == .close)
-    #expect(click(true, false, true) == .show)
-    #expect(click(false, false, false) == .show)
-    #expect(click(true, true, false) == .show)
+    #expect(click(true, false) == .close)
+    #expect(click(true, true) == .show)
+    #expect(click(false, false) == .show)
+    #expect(click(false, true) == .show)
 }
 
 private func screenWindow(_ number: Int, x: CGFloat, layer: Int = 0, alpha: Double = 1) -> ScreenWindow {
@@ -63,13 +63,6 @@ private func screenWindow(_ number: Int, x: CGFloat, layer: Int = 0, alpha: Doub
             == CGSize(width: 900, height: 360))
     #expect(WindowPlacement.clampedSize(CGSize(width: 900, height: 700), minimum: minimum)
             == CGSize(width: 900, height: 700))
-}
-
-@Test func fullSamplingNeedsOnScreenWindow() {
-    #expect(DetailWindowPolicy.samplesFully(isVisible: true, isMiniaturized: false))
-    #expect(!DetailWindowPolicy.samplesFully(isVisible: true, isMiniaturized: true))
-    #expect(!DetailWindowPolicy.samplesFully(isVisible: false, isMiniaturized: false))
-    #expect(!DetailWindowPolicy.samplesFully(isVisible: false, isMiniaturized: true))
 }
 
 @Test func initialFrameSitsUnderAnchor() {

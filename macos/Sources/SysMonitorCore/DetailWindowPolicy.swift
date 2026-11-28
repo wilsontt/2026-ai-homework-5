@@ -31,10 +31,10 @@ public struct ScreenWindow: Equatable {
 }
 
 public enum DetailWindowPolicy {
-    /// 看得完整的視窗，點圖示就關閉；被蓋住、最小化或未開啟則叫到最前面。
+    /// 看得完整的視窗，點圖示就關閉；被蓋住或未開啟則叫到最前面。
     /// 不看焦點：點選單列圖示時，系統不保證本程式仍是作用中程式。
-    public static func iconClick(isVisible: Bool, isMiniaturized: Bool, isCovered: Bool) -> IconClickAction {
-        isVisible && !isMiniaturized && !isCovered ? .close : .show
+    public static func iconClick(isVisible: Bool, isCovered: Bool) -> IconClickAction {
+        isVisible && !isCovered ? .close : .show
     }
 
     /// 同一層級是否有其他視窗壓在上面。畫面上找不到該視窗（例如在其他桌面）也算被蓋住。
@@ -47,11 +47,6 @@ public enum DetailWindowPolicy {
             return other.layer == target.layer && other.alpha > 0
                 && !overlap.isNull && overlap.width >= 1 && overlap.height >= 1
         }
-    }
-
-    /// 被其他視窗蓋住仍算開著；關閉或最小化才降為只取圖示資料。
-    public static func samplesFully(isVisible: Bool, isMiniaturized: Bool) -> Bool {
-        isVisible && !isMiniaturized
     }
 }
 

@@ -33,7 +33,7 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
         self.engine = engine
         windowState = DetailWindowState(settings: engine.settings)
         window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          styleMask: [.titled, .closable, .resizable], // 不提供最小化：沒有 Dock 圖示可還原
                           backing: .buffered, defer: true)
         super.init()
         let view = DetailView(
@@ -57,26 +57,22 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
 
     /// 左鍵點圖示。
     func toggle(anchor: NSRect?) {
-        let action = DetailWindowPolicy.iconClick(
-            isVisible: window.isVisible, isMiniaturized: window.isMiniaturized, isCovered: isCovered)
+        let action = DetailWindowPolicy.iconClick(isVisible: window.isVisible, isCovered: isCovered)
         switch action {
         case .close: window.performClose(nil)
         case .show: show(anchor: anchor)
         }
     }
 
-    /// 開啟（或還原）並帶到最前面。
+    /// 開啟並帶到最前面。
     /// - Parameter anchor: 選單列圖示的螢幕座標，第一次開啟時用來定位。
     func show(anchor: NSRect?) {
         place(anchor: anchor)
         NSApp.activate(ignoringOtherApps: true)
-        if window.isMiniaturized {
-            window.deminiaturize(nil)
-        }
         window.makeKeyAndOrderFront(nil)
         // 系統可能拒絕讓本程式成為作用中程式，仍要確保視窗在最上面
         window.orderFrontRegardless()
-        updateSampling(isVisible: true, isMiniaturized: false)
+        engine.detailOpen = true
     }
 
     /// 向視窗伺服器查詢前後順序；只用編號、層級、範圍，不需要螢幕錄製權限。
@@ -96,8 +92,8 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
     }
 
     private func place(anchor: NSRect?) {
-        // 顯示中或最小化的視窗維持原樣，避免改掉使用者剛拉好的大小（例如橫跨兩個螢幕）
-        guard !window.isVisible, !window.isMiniaturized else { return }
+        // 顯示中的視窗維持原樣，避免改掉使用者剛拉好的大小（例如橫跨兩個螢幕）
+        guard !window.isVisible else { return }
         if !isPlaced {
             isPlaced = true
             if !window.setFrameUsingName(Self.frameName) {
@@ -135,10 +131,6 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
         window.collectionBehavior = pinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.moveToActiveSpace]
     }
 
-    private func updateSampling(isVisible: Bool, isMiniaturized: Bool) {
-        engine.detailOpen = DetailWindowPolicy.samplesFully(isVisible: isVisible, isMiniaturized: isMiniaturized)
-    }
-
     // MARK: NSWindowDelegate
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
@@ -146,15 +138,7 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // 通知當下視窗仍回報可見，因此直接指定關閉後的狀態
-        updateSampling(isVisible: false, isMiniaturized: false)
-    }
-
-    func windowDidMiniaturize(_ notification: Notification) {
-        updateSampling(isVisible: window.isVisible, isMiniaturized: true)
-    }
-
-    func windowDidDeminiaturize(_ notification: Notification) {
-        updateSampling(isVisible: true, isMiniaturized: false)
+        // 被其他視窗蓋住仍算開著；只有關閉才降為只取圖示資料
+        engine.detailOpen = false
     }
 }
