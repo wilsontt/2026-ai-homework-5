@@ -41,8 +41,10 @@ public struct ProcessList: Equatable {
     public var processes: [RawProcess]
     /// 因權限讀不到用量的行程數
     public var hiddenCount: Int
-    public init(processes: [RawProcess], hiddenCount: Int) {
-        (self.processes, self.hiddenCount) = (processes, hiddenCount)
+    /// 讀不到用量但查得到名稱的行程，供 GPU 與網路排行顯示名稱
+    public var hiddenApps: [Int32: AppIdentity]
+    public init(processes: [RawProcess], hiddenCount: Int, hiddenApps: [Int32: AppIdentity] = [:]) {
+        (self.processes, self.hiddenCount, self.hiddenApps) = (processes, hiddenCount, hiddenApps)
     }
 }
 
@@ -132,6 +134,7 @@ public enum TopRanking {
 
     private static func identities(_ list: ProcessList?) -> [Int32: AppIdentity] {
         Dictionary((list?.processes ?? []).map { ($0.pid, $0.app) }, uniquingKeysWith: { a, _ in a })
+            .merging(list?.hiddenApps ?? [:]) { a, _ in a }
     }
 
     private static func top(_ entries: [Entry], category: TopCategory, totalMemory: UInt64) -> [TopApp] {

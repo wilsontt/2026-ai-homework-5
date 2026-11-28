@@ -145,3 +145,10 @@ private func rank(_ category: TopCategory, _ previous: TopSample?, _ current: To
     #expect(TopParsing.appIdentity(path: "/usr/sbin/cfg", fallback: "cfg") == AppIdentity(key: "cfg", name: "cfg"))
     #expect(TopParsing.appIdentity(path: nil, fallback: "k") == AppIdentity(key: "k", name: "k"))
 }
+
+@Test func gpuUsesNamesOfUnreadableProcesses() {
+    var current = sample(1, [], gpu: [442: 100_000_000])
+    current.list?.hiddenApps = [442: AppIdentity(key: "WindowServer", name: "WindowServer")]
+    let result = rank(.gpu, sample(0, gpu: [442: 0]), current)
+    #expect(result?.apps.first?.name == "WindowServer")
+}
