@@ -19,5 +19,6 @@
     <!-- 主專案是 Windows 專用，只連結需要檢查結構大小的宣告 -->
     <Compile Include="../SysMonitor/Native/SystemApi.cs" Link="Native/SystemApi.cs" />
     <Compile Include="../SysMonitor/Native/PerformanceApi.cs" Link="Native/PerformanceApi.cs" />
+    <Compile Include="../SysMonitor/Native/PowerApi.cs" Link="Native/PowerApi.cs" />
   </ItemGroup>
 </Project>

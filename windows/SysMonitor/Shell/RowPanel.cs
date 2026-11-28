@@ -78,6 +78,7 @@ internal sealed class RowPanel : ScrollCanvas
         var y = area.Top + (area.Height - total) / 2;
         TextRenderer.DrawText(graphics, row.Title, fonts.Title,
             new Rectangle(area.Left, y, area.Width, fonts.Title.Height), ForeColor, Theme.Text);
+        if (row.IsEstimate) DrawEstimate(graphics, area, y, row.Title, fonts);
         y += fonts.Title.Height;
         foreach (var detail in row.Details)
         {
@@ -85,6 +86,18 @@ internal sealed class RowPanel : ScrollCanvas
                 new Rectangle(area.Left, y, area.Width, fonts.Detail.Height), Theme.Muted, Theme.Text);
             y += fonts.Detail.Height;
         }
+    }
+
+    /// <summary>標題後方的「推估」標籤。</summary>
+    private void DrawEstimate(Graphics graphics, Rectangle area, int y, string title, Fonts fonts)
+    {
+        var left = area.Left + TextRenderer.MeasureText(graphics, title, fonts.Title, Size.Empty,
+                                                        Theme.Text & ~TextFormatFlags.EndEllipsis).Width
+                   + DetailLayout.Pixels(4, DeviceDpi);
+        if (left >= area.Right) return;
+        TextRenderer.DrawText(graphics, "推估", fonts.Detail,
+            new Rectangle(left, y, area.Right - left, fonts.Title.Height), Theme.Muted,
+            Theme.Text | TextFormatFlags.VerticalCenter);
     }
 
     private static void DrawValue(Graphics graphics, Rectangle area, DetailRow row, Fonts fonts)

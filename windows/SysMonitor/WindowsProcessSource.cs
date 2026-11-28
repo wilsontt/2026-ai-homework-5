@@ -10,7 +10,7 @@ internal sealed unsafe class WindowsProcessSource : IProcessSource, IDisposable
     private const uint MaximumBytes = 64 * 1024 * 1024;
     private const uint Headroom = 64 * 1024;
 
-    private readonly GpuCounter _gpu = new();
+    private readonly PdhCounter _gpu = new(PdhCounter.GpuEngine, needsTwoSamples: true);
     private uint _processBytes = 1024 * 1024;
 
     public IReadOnlyList<RawProcess>? Processes()

@@ -1,7 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security;
+using Microsoft.Win32;
 using SysMonitor.Core;
 using SysMonitor.Native;
+// Windows Forms 也有同名型別
+using PowerStatus = SysMonitor.Core.PowerStatus;
 
 namespace SysMonitor;
 
@@ -9,12 +13,65 @@ namespace SysMonitor;
 [SupportedOSPlatform("windows")]
 public sealed unsafe class WindowsMetricsSource : IMetricsSource
 {
-    private readonly GpuCounter _gpu = new();
+    private const int MaximumProcessorsPerGroup = 64;
+    private const uint MaximumInterfaces = 4096;
+    private const int PowerStatusBytes = 12;
+    /// <summary>顯示介面卡的裝置類別。</summary>
+    private const string DisplayClass =
+        @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+
+    private readonly PdhCounter _gpu = new(PdhCounter.GpuEngine, needsTwoSamples: true);
+    private readonly PdhCounter _thermal = new(PdhCounter.ThermalZone, needsTwoSamples: false);
 
     public double? GpuUsage() => _gpu.Read() is { } items ? TopParsing.GpuOverall(items) : null;
 
-    private const int MaximumProcessorsPerGroup = 64;
-    private const uint MaximumInterfaces = 4096;
+    public IReadOnlyList<double>? ThermalZonesKelvin() => _thermal.Read()?.Select(i => i.Value).ToList();
+
+    public string? GpuName()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(DisplayClass);
+            return key is null ? null : Sensors.GpuName(key.GetSubKeyNames()
+                .Where(n => n.Length == 4 && n.All(char.IsAsciiDigit))
+                .Select(n => Adapter(key, n)).OfType<DisplayAdapter>().ToList());
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return null;
+        }
+    }
+
+    private static DisplayAdapter? Adapter(RegistryKey parent, string name)
+    {
+        try
+        {
+            using var key = parent.OpenSubKey(name);
+            return key?.GetValue("DriverDesc") is string description
+                ? new DisplayAdapter(description, key.GetValue("MatchingDeviceId") as string) : null;
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return null;
+        }
+    }
+
+    public PowerStatus? PowerStatus()
+    {
+        var buffer = stackalloc byte[PowerStatusBytes];
+        return PowerApi.GetSystemPowerStatus(buffer)
+            ? NativeLayouts.PowerStatus(new ReadOnlySpan<byte>(buffer, PowerStatusBytes)) : null;
+    }
+
+    public IReadOnlyList<BatteryCapacity> Batteries() => BatteryReader.Read();
+
+    public Guid? PowerScheme()
+    {
+        if (PowerApi.PowerGetActiveScheme(0, out var scheme) != 0 || scheme is null) return null;
+        var result = *scheme;
+        PowerApi.LocalFree(scheme);
+        return result;
+    }
 
     /// <summary>逐處理器群組讀取，超過 64 個邏輯處理器的伺服器也完整。</summary>
     public IReadOnlyList<CpuTimes>? CpuTimes()
