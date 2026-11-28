@@ -2,6 +2,9 @@ import Foundation
 
 /// 由原始計數推導指標的純函式。
 public enum Calculations {
+    /// 傳送超過此量卻從未收到任何位元組，視為接收計數失效
+    private static let deadReceiveThreshold: UInt64 = 1_000_000
+
     /// 兩次取樣的 CPU 使用率；核心數不同或沒有任何差值時回傳 nil。
     public static func cpuUsage(previous: [CPUTicks], current: [CPUTicks])
         -> (usage: Double, user: Double, system: Double)? {
@@ -32,8 +35,9 @@ public enum Calculations {
     }
 
     /// 只比對前後都存在的介面（完全沒有則回傳 nil）；計數器倒退的方向記 0。interfaceName 為流量差值最大者。
+    /// 任一介面的接收計數失效時 down 為 nil（合計不完整，不以 0 代替）。
     public static func networkRate(previous: [InterfaceCounter], current: [InterfaceCounter], elapsed: TimeInterval)
-        -> (down: Double, up: Double, interfaceName: String)? {
+        -> (down: Double?, up: Double, interfaceName: String)? {
         guard elapsed > 0 else { return nil }
         let old = Dictionary(previous.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         var down: UInt64 = 0, up: UInt64 = 0
@@ -48,7 +52,8 @@ public enum Calculations {
             up += sent
             if received + sent > busiest.bytes { busiest = (now.name, received + sent) }
         }
-        return (Double(down) / elapsed, Double(up) / elapsed, busiest.name)
+        let receiveDead = comparable.contains { $0.received == 0 && $0.sent >= deadReceiveThreshold }
+        return (receiveDead ? nil : Double(down) / elapsed, Double(up) / elapsed, busiest.name)
     }
 
     public static func bandwidthPercent(bytesPerSec: Double, scaleMbps: Double) -> Double {

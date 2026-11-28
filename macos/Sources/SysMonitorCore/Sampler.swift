@@ -9,7 +9,7 @@ public enum SamplingScope {
 /// 保存差值計算所需的前次樣本與快取。非執行緒安全，由呼叫端序列化。
 public final class Sampler {
     private typealias CPUUsage = (usage: Double, user: Double, system: Double)
-    private typealias NetworkRate = (down: Double, up: Double, interfaceName: String)
+    private typealias NetworkRate = (down: Double?, up: Double, interfaceName: String)
 
     /// 間隔短於此值時沿用上次結果，避免極短區間造成跳動
     private static let minimumInterval: TimeInterval = 0.2
@@ -56,7 +56,9 @@ public final class Sampler {
                 interfaceName: rate?.interfaceName,
                 downloadBytesPerSec: rate?.down,
                 uploadBytesPerSec: rate?.up,
-                usagePercent: rate.map { Calculations.bandwidthPercent(bytesPerSec: $0.down + $0.up, scaleMbps: scaleMbps) },
+                usagePercent: rate.flatMap { rate in
+                    rate.down.map { Calculations.bandwidthPercent(bytesPerSec: $0 + rate.up, scaleMbps: scaleMbps) }
+                },
                 scaleMbps: scaleMbps),
             battery: full ? sampleBattery(at: time) : .unavailable,
             thermal: full ? sampleThermal(at: time) : .unavailable)

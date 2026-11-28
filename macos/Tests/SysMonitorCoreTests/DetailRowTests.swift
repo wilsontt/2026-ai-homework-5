@@ -134,3 +134,13 @@ private func row(_ id: String, gpu: GPUInfo = .unavailable, battery: BatteryInfo
     #expect(a != b)
     #expect(StatusAppearance(cpuPercent: 20.1) == StatusAppearance(cpuPercent: 20.2))
 }
+
+@Test func networkRowWithUnknownDownloadKeepsUpload() {
+    var s = snapshot(available: true)
+    s.network = NetworkInfo(interfaceName: "en0", downloadBytesPerSec: nil, uploadBytesPerSec: 1024,
+                            usagePercent: nil, scaleMbps: 100)
+    let network = DetailRows.build(from: s).first { $0.id == "network" }!
+    #expect(network.value == "無法讀取")
+    #expect(network.percent == nil)
+    #expect(network.details == ["↓ 無法讀取", "↑ 1 KB/s", "en0 · 基準 100 Mbps"])
+}

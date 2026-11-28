@@ -204,3 +204,15 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
     clock.time += 0.99
     #expect(sampler.sample(scope: .full, scaleMbps: 100).network.downloadBytesPerSec == 1000)
 }
+
+@Test func deadReceiveCounterLeavesUsageUnknown() {
+    let (sampler, source, clock) = makeSampler()
+    source.counters = [.init(name: "en0", received: 0, sent: 2_000_000)]
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.counters = [.init(name: "en0", received: 0, sent: 2_000_500)]
+    clock.time += 1
+    let s = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(s.network.downloadBytesPerSec == nil)
+    #expect(s.network.uploadBytesPerSec == 500)
+    #expect(s.network.usagePercent == nil)
+}

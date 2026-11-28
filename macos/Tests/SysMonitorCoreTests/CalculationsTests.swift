@@ -52,7 +52,7 @@ import Testing
     #expect(r.down == 2_500_000)
     #expect(r.up == 625_000)
     #expect(r.interfaceName == "en0")
-    #expect(Calculations.bandwidthPercent(bytesPerSec: r.down + r.up, scaleMbps: 100) == 25)
+    #expect(Calculations.bandwidthPercent(bytesPerSec: (r.down ?? 0) + r.up, scaleMbps: 100) == 25)
     #expect(Calculations.bandwidthPercent(bytesPerSec: 99_000_000, scaleMbps: 100) == 100)
     #expect(Calculations.bandwidthPercent(bytesPerSec: 5, scaleMbps: 0) == 0)
 }
@@ -114,4 +114,18 @@ private func rawVolume(_ path: String, local: Bool = true, total: Int64? = 10,
         current: [.init(name: "en5", received: 99, sent: 99)], elapsed: 1) == nil)
     #expect(Calculations.networkRate(
         previous: [], current: [.init(name: "en0", received: 1, sent: 1)], elapsed: 1) == nil)
+}
+
+@Test func deadReceiveCounterMakesDownloadUnknown() {
+    let before = [InterfaceCounter(name: "en0", received: 0, sent: 2_000_000)]
+    let after = [InterfaceCounter(name: "en0", received: 0, sent: 2_001_000)]
+    let rate = Calculations.networkRate(previous: before, current: after, elapsed: 1)
+    #expect(rate != nil)
+    #expect(rate?.down == nil)
+    #expect(rate?.up == 1000)
+}
+
+@Test func idleInterfaceWithLittleTrafficStaysZero() {
+    let counters = [InterfaceCounter(name: "en7", received: 0, sent: 220)]
+    #expect(Calculations.networkRate(previous: counters, current: counters, elapsed: 1)?.down == 0)
 }

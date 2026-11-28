@@ -105,7 +105,9 @@ public enum DetailRows {
         return DetailRow(id: "network", title: "網路", percent: info.usagePercent,
                          value: total.map(Formatting.speed) ?? unavailableText,
                          details: [
-                             info.downloadBytesPerSec.map { "↓ \(Formatting.speed($0))" } ?? unavailableText,
+                             info.downloadBytesPerSec.map { "↓ \(Formatting.speed($0))" }
+                                 // 只有下載讀不到時要看得出是哪一個方向
+                                 ?? (info.uploadBytesPerSec == nil ? unavailableText : "↓ \(unavailableText)"),
                              info.uploadBytesPerSec.map { "↑ \(Formatting.speed($0))" } ?? unavailableText,
                              "\(info.interfaceName ?? unavailableText) · 基準 \(scale)",
                          ])
