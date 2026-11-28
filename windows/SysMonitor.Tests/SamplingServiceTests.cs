@@ -60,6 +60,7 @@ public class SamplingLoopTests
         public MemoryStatus? Memory() => null;
         public IReadOnlyList<InterfaceCounter>? Interfaces() => null;
         public IReadOnlyList<RawVolume> Volumes() => [];
+        public double? GpuUsage() => null;
     }
 
     [Fact]

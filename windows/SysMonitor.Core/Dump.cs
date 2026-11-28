@@ -3,13 +3,20 @@ namespace SysMonitor.Core;
 /// <summary>`--dump-json` 的內容。</summary>
 public static class Dump
 {
-    /// <summary>取樣兩次，才能得到 CPU 與網路速率。前 10 名在 4c 實作。</summary>
-    public static DumpReport Create(IMetricsSource source, TimeSpan delay)
+    /// <summary>取樣兩次，才能得到速率類數值。讀不到的排行類別不列入。</summary>
+    public static DumpReport Create(IMetricsSource source, TimeSpan delay, IProcessSource? processes = null)
     {
-        var sampler = new Sampler(source, () => DateTimeOffset.UtcNow);
+        static DateTimeOffset Now() => DateTimeOffset.UtcNow;
+        var sampler = new Sampler(source, Now);
+        // 每一類各自保留前次樣本
+        var rankings = processes is null ? [] : Enum.GetValues<TopCategory>()
+            .Select(c => (Category: c, Sampler: new TopSampler(processes, Now))).ToList();
         sampler.Sample(SamplingScope.Full, SettingsStore.DefaultScale);
+        foreach (var r in rankings) r.Sampler.Sample(r.Category);
         Thread.Sleep(delay);
-        return new DumpReport(sampler.Sample(SamplingScope.Full, SettingsStore.DefaultScale), []);
+        var snapshot = sampler.Sample(SamplingScope.Full, SettingsStore.DefaultScale);
+        return new DumpReport(snapshot,
+            rankings.Select(r => r.Sampler.Sample(r.Category)).OfType<TopAppsResult>().ToList());
     }
 }
 
@@ -21,4 +28,5 @@ public sealed class UnsupportedMetricsSource : IMetricsSource
     public MemoryStatus? Memory() => null;
     public IReadOnlyList<InterfaceCounter>? Interfaces() => null;
     public IReadOnlyList<RawVolume> Volumes() => [];
+    public double? GpuUsage() => null;
 }

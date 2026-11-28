@@ -12,7 +12,9 @@ public class SamplerTests
         public List<RawVolume> RawVolumes =
             [Volume(@"D:\"), Volume(@"C:\", system: true), Volume(@"E:\")];
         public List<string?> Kinds = ["performance"];
-        public int MemoryCalls, NetworkCalls, VolumeCalls, KindCalls;
+        public int MemoryCalls, NetworkCalls, VolumeCalls, KindCalls, GpuCalls;
+        public double? Gpu;
+        public double? GpuUsage() { GpuCalls++; return Gpu; }
 
         public static RawVolume Volume(string root, bool system = false) =>
             new(root, root, VolumeKind.Fixed, true, 100, 40, system);
@@ -142,5 +144,36 @@ public class SamplerTests
         Assert.Null(s.Network.InterfaceName);
         Assert.Equal(GpuInfo.Unavailable, s.Gpu);
         Assert.Equal(BatteryInfo.Unavailable, s.Battery);
+    }
+
+    [Fact]
+    public void SamplerReportsGpuUsage()
+    {
+        var (sampler, source, clock) = Make();
+        source.Gpu = 12;
+        Assert.Equal(new GpuInfo(null, 12), Full(sampler).Gpu);
+        Assert.Equal("12%", DetailRows.Build(Full(sampler)).Single(r => r.Id == "gpu").Value);
+        Assert.Equal(1, source.GpuCalls); // 間隔過短沿用上次值
+        sampler.Sample(SamplingScope.IconOnly, 100);
+        Assert.Equal(1, source.GpuCalls);
+    }
+
+    [Fact]
+    public void MissingGpuCounterStaysUnreadable()
+    {
+        var (sampler, _, _) = Make();
+        Assert.Equal(GpuInfo.Unavailable, Full(sampler).Gpu);
+    }
+
+    [Fact]
+    public void GpuReadingAcrossALongGapIsDiscarded()
+    {
+        var (sampler, source, clock) = Make();
+        source.Gpu = 12;
+        Full(sampler);
+        clock.Add(60); // 這次讀到的是整段關閉期間的平均
+        Assert.Null(Full(sampler).Gpu.UsagePercent);
+        clock.Add(1);
+        Assert.Equal(12, Full(sampler).Gpu.UsagePercent);
     }
 }

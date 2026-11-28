@@ -17,6 +17,7 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
     private (double Down, double Up, string InterfaceName)? _lastNetwork;
     private (IReadOnlyList<VolumeInfo> Value, DateTimeOffset Time)? _volumes;
     private ulong _totalMemory;
+    private (double? Value, DateTimeOffset Time)? _gpu;
 
     public Snapshot Sample(SamplingScope scope, double scaleMbps)
     {
@@ -31,7 +32,8 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
             time,
             new CpuInfo(_lastCpu?.Usage, _lastCpu?.User, _lastCpu?.System,
                         _previousCpu?.Times.Count ?? Environment.ProcessorCount, full ? Cores() : []),
-            GpuInfo.Unavailable, // GPU、電池、溫度在 4b 實作
+            // 顯示卡名稱與電池、溫度在 4b 實作
+            full ? new GpuInfo(null, SampleGpu(time)) : GpuInfo.Unavailable,
             memory ?? new MemoryInfo(null, null, _totalMemory),
             full ? SampleVolumes(time) : [],
             new NetworkInfo(
@@ -90,6 +92,17 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
         _previousNetwork = (counters, time);
         _lastNetwork = rate;
         return rate;
+    }
+
+    private double? SampleGpu(DateTimeOffset time)
+    {
+        double? gap = _gpu is { } previous ? (time - previous.Time).TotalSeconds : null;
+        if (gap is >= 0 and < MinimumInterval) return _gpu!.Value.Value;
+        var value = source.GpuUsage();
+        // 中斷太久後的第一筆是整段期間的平均，不顯示
+        if (gap > StaleSampleAge) value = null;
+        _gpu = (value, time);
+        return value;
     }
 
     private IReadOnlyList<VolumeInfo> SampleVolumes(DateTimeOffset time)

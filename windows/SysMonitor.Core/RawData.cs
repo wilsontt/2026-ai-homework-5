@@ -21,4 +21,6 @@ public interface IMetricsSource
     MemoryStatus? Memory();
     IReadOnlyList<InterfaceCounter>? Interfaces();
     IReadOnlyList<RawVolume> Volumes();
+    /// <summary>整體 GPU 使用率；沒有計數器或還沒有兩次資料時為 null。</summary>
+    double? GpuUsage();
 }

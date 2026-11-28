@@ -10,5 +10,9 @@ namespace SysMonitor.Tests;
 public class NativeStructTests
 {
     [Fact]
-    public void SizesMatchWindowsSdk() => Assert.Equal(64, Unsafe.SizeOf<SystemApi.MemoryStatusEx>());
+    public void SizesMatchWindowsSdk()
+    {
+        Assert.Equal(64, Unsafe.SizeOf<SystemApi.MemoryStatusEx>());
+        Assert.Equal(24, Unsafe.SizeOf<PerformanceApi.CounterItem>());
+    }
 }

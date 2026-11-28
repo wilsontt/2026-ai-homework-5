@@ -9,6 +9,10 @@ namespace SysMonitor;
 [SupportedOSPlatform("windows")]
 public sealed unsafe class WindowsMetricsSource : IMetricsSource
 {
+    private readonly GpuCounter _gpu = new();
+
+    public double? GpuUsage() => _gpu.Read() is { } items ? TopParsing.GpuOverall(items) : null;
+
     private const int MaximumProcessorsPerGroup = 64;
     private const uint MaximumInterfaces = 4096;
 

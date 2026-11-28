@@ -86,4 +86,21 @@ public class NativeLayoutsTests
         Assert.Empty(report.TopApps);
         Assert.Contains("\"usagePercent\": null", Json.Serialize(report));
     }
+
+    private sealed class OneProcess : IProcessSource
+    {
+        private ulong _cpu;
+        public IReadOnlyList<RawProcess>? Processes() =>
+            [new RawProcess(1, 1, "A", _cpu += 1_000_000, 5, 0)];
+        public IReadOnlyList<(string Instance, double Value)>? GpuCounters() => null;
+        public IReadOnlyDictionary<int, int>? TcpConnections() => new Dictionary<int, int> { [1] = 2 };
+    }
+
+    [Fact]
+    public void DumpListsReadableCategories()
+    {
+        var report = Dump.Create(new UnsupportedMetricsSource(), TimeSpan.FromMilliseconds(20), new OneProcess());
+        Assert.Equal(new[] { "cpu", "ram", "disk", "network", "battery", "thermal" },
+                     report.TopApps.Select(t => t.Category));
+    }
 }
