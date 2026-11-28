@@ -36,12 +36,14 @@
 
 | 項目 | 內容 |
 | :--- | :--- |
-| 開發語言 | macOS：Swift；Windows：ASP.NET Core（.NET 8）+ Edge 獨立視窗 |
+| 開發語言 | macOS：Swift；Windows：ASP.NET Core（.NET 10）+ Edge 獨立視窗（2026-11-28 修訂：.NET 8 已停止支援） |
+| 程式形式 | macOS、Windows 各一支，不做單一跨平台程式（2026-11-28 定案） |
+| Windows 版本 | Windows 11；Windows Server 2016 以上（桌面體驗版，不支援 Server Core）。需安裝 Microsoft Edge |
 | 相依 | 出貨程式零第三方套件（Microsoft 官方 SDK 與 runtime pack 不算） |
 | 權限 | 一般使用者權限 |
 | 開發機 | macOS 27.2、Swift 6.4.2、僅 Command Line Tools（無 Xcode、無 XCTest，有 Swift Testing）、.NET SDK 8 與 10 |
 | shell | 可能在 Rosetta（x86_64）下執行，Swift 指令需加 `arch -arm64` |
-| 驗收 | Windows 工作列與感測器只能在 Windows 11 實機驗收 |
+| 驗收 | Windows 工作列與感測器只能在 Windows 實機驗收；使用者提供 Windows 11 與 Windows Server 2016 |
 
 ## 4. 方案比較
 
@@ -163,13 +165,45 @@ topApps
 
 ## 7. Windows 技術設計
 
-- 單一 ASP.NET Core 程式（`WinExe`，無黑框），內含本機服務、工作列圖示、採集。
-- 工作列圖示以 Win32 P/Invoke 實作（`Shell_NotifyIconW` 等）；檔案總管重啟後重新加入圖示。
-- 明細：Edge `--app` 視窗；已開啟則帶到前景；找不到 Edge 時改用預設瀏覽器。
-- 安全：只綁 `127.0.0.1`；每次啟動產生隨機權杖，所有 `/api/*` 需帶權杖並檢查 `Host` 標頭。預設埠 5288，被占用時改用空閒埠。〔提案〕
+### 7.1 結構
+
+- 單一 ASP.NET Core 程式（`WinExe`，無黑框），內含本機服務、工作列圖示、採集；Windows 11 與 Server 共用同一個執行檔。
+- 啟動後依各資料來源是否讀得到決定顯示內容，不以版本號寫死功能開關；讀不到顯示「無法讀取」。
+- 專案：`windows/SysMonitor.Core`（模型與純計算，可在 macOS 測試）、`windows/SysMonitor`（Win32、本機服務、網頁）、`windows/SysMonitor.Tests`。
 - 靜態網頁嵌入執行檔，發佈為自包含單一檔 `windows/dist/SysMonitor.exe`（win-x64）。
-- 資料來源：CPU、RAM 用 kernel32；磁碟用 `DriveInfo`；網路用 `NetworkInterface`；GPU 用 `pdh.dll`；電池用 `GetSystemPowerStatus`、`PowerGetActiveScheme`；電池健康度、溫度、風扇以背景 PowerShell CIM 查詢（低頻、快取、有逾時）。
-- 非 Windows 平台只提供編譯與 `--dump-json` 結構檢查，硬體欄位回 `null`，不做替代數值。〔提案〕
+- `--dump-json` 以導向輸出使用（`SysMonitor.exe --dump-json > out.json`）。非 Windows 平台硬體欄位回 `null`，不做替代數值。〔提案〕
+
+### 7.2 常駐與明細視窗
+
+- 工作列圖示以 Win32 P/Invoke 實作（`Shell_NotifyIconW`）；圖示畫 9 階色條，提示文字為「CPU x%」；檔案總管重啟後重新加入。
+- 明細：Edge `--app` 視窗，使用專屬設定檔目錄 `%LOCALAPPDATA%\SysMonitor\edge`。
+- 左鍵點圖示：未開啟則開啟；被蓋住或最小化則帶到前景；完整看得到則關閉。
+- 置頂：對該視窗設定最上層。最小尺寸 320 × 360：放開滑鼠後若小於此值，自動放大回最小值。〔提案〕
+- 保留最小化按鈕（Windows 可從工作列還原）。〔提案〕
+- 紅色關閉鈕、`Ctrl+W`、「關閉明細」只關視窗；`Ctrl+Q` 與「關閉常駐圖示／結束…」跳出對話框「結束程式」／「留在工作列」，預設與 `Esc` 為留下。登出、關機直接結束。
+- 每個登入工作階段只保留一個執行個體（遠端桌面各使用者各自一個）。
+- 找不到 Edge：提示安裝 Microsoft Edge，不改用舊版瀏覽器。〔提案〕
+- 設定存於 `%LOCALAPPDATA%\SysMonitor\settings.json`。
+
+### 7.3 安全
+
+只綁 `127.0.0.1`；每次啟動產生隨機權杖，所有 `/api/*` 需帶 `X-SysMonitor-Token` 標頭並檢查 `Host`。預設埠 5288，被占用時改用空閒埠。權杖以網址片段傳給網頁。〔提案〕
+
+### 7.4 資料來源
+
+| 資料 | 來源 |
+| :--- | :--- |
+| CPU（含每核心） | `NtQuerySystemInformationEx` 逐處理器群組讀取（伺服器超過 64 核心也完整） |
+| RAM | `GlobalMemoryStatusEx` |
+| 磁碟區 | `DriveInfo`（固定與卸除式磁碟） |
+| 網路 | `GetIfTable2`，只計啟用中的實體介面（排除 Hyper-V 等虛擬介面） |
+| GPU（4b） | `pdh.dll` `GPU Engine`；系統沒有此計數器時「無法讀取」（Server 2016 預期如此，4b 實機確認） |
+| 電池（4b） | `GetSystemPowerStatus`、`PowerGetActiveScheme`；健康度以背景 PowerShell CIM 查詢（低頻、快取、有逾時） |
+| 溫度、風扇（4b） | 背景 PowerShell CIM 查詢 |
+
+### 7.5 與 macOS 版的差異
+
+比照 macOS：各核心顯示（CPU 排行頁）、標題加項目名稱、排行隔列底色（皆於 4c）。不做：下載推估（只因 macOS 測試機的計數異常）。色階在程式內計算，網頁只負責繪製。
 
 ## 8. 開發階段與驗收條件
 
@@ -179,7 +213,7 @@ topApps
 | 1 | macOS：常駐、明細、結束詢問、CPU、RAM、磁碟區、網路 | 5.5 節逐項實機通過；數值與「活動監視器」相差在 5 個百分點內；每個磁碟區一列 |
 | 2 | macOS：GPU、電池、溫度與風扇 | 欄位為實測值或「無法讀取」；電池健康度與系統資訊相差在 3 個百分點內 |
 | 3 | macOS：排行榜 | 7 類皆可開啟；推估類別有標示；以高負載程式驗證其進入 CPU 前 3 名 |
-| 4a–4c | Windows：依 1–3 同樣順序 | 開發機：建置 0 警告、測試通過、`--dump-json` 結構一致；Windows 11 實機由使用者依清單驗收 |
+| 4a–4c | Windows：依 1–3 同樣順序 | 開發機：建置 0 警告、測試通過、`--dump-json` 結構一致；Windows 11 與 Server 2016 實機由使用者依清單驗收 |
 | 5 | 重寫 `README.md`、`CLAUDE.md` | 與實際指令一致 |
 
 每階段結束時建置 0 錯誤 0 警告、測試通過、本機提交一次（不推送遠端），經使用者確認再進下一階段。
@@ -188,7 +222,7 @@ topApps
 
 - macOS：Swift Testing，測 `SysMonitorCore`。
 - Windows：獨立測試專案，允許使用 xUnit（僅測試用，不進出貨程式）。〔提案〕
-- 網頁端色階邏輯：以 Node 內建 `node --test` 讀 `spec/hourglass.json` 驗證。〔提案〕
+- Windows 色階測試讀同一份 `spec/hourglass.json`；網頁不含計算邏輯，不另做 Node 測試（2026-11-28 修訂）。
 - 涵蓋：色階向量、差值與計數器歸零、單位換算、排行合併與取前 10、`null` 序列化、API 權杖拒絕。
 - 常駐圖示與對話框以人工清單驗收。
 
@@ -199,6 +233,7 @@ topApps
 - macOS：網路排行以行程為單位，經防毒程式代收的流量可能同時列在原程式與防毒程式，占比因此偏低。
 - 未簽章公證，經網路下載後首次開啟會被 Gatekeeper／SmartScreen 攔下，需手動允許。
 - Windows 多數機器在一般權限下讀不到 CPU 溫度與風扇轉速。
+- Windows Server 2016 延伸支援到 2027-01-12；之後不保證 .NET 與 Edge 繼續支援。
 - 從 macOS 交叉發佈 Windows 單一執行檔，需下載 Microsoft runtime pack；於階段 4a 開頭確認可行。
 
 ## 11. 留給實作者決定
