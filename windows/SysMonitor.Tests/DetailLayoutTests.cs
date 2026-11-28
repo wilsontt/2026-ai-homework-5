@@ -46,7 +46,22 @@ public class DetailLayoutTests
         Assert.True(cell.Value.Right - cell.Value.Left >= 125);
         Assert.Equal(40, cell.Meter.Right - cell.Meter.Left);
         Assert.Equal(54, cell.Meter.Bottom - cell.Meter.Top);
-        Assert.Equal(120, cell.Text.Right - cell.Text.Left);
+    }
+
+    [Theory]
+    [InlineData(300, 96, 120)]
+    [InlineData(340, 96, 120)]
+    [InlineData(364, 96, 144)]
+    [InlineData(440, 96, 220)]
+    [InlineData(679, 96, 220)]
+    [InlineData(680, 96, 120)]
+    [InlineData(546, 144, 216)]
+    public void DetailTextWidensWithTheColumn(int width, int dpi, int expected)
+    {
+        var cell = DetailLayout.Compute(width, 8, dpi)[0];
+        Assert.Equal(expected, cell.Text.Right - cell.Text.Left);
+        if (width >= DetailLayout.Pixels(340, dpi))
+            Assert.True(cell.Value.Right - cell.Value.Left >= DetailLayout.Pixels(132, dpi));
     }
 
     [Fact]

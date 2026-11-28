@@ -8,6 +8,8 @@ public static class DetailLayout
 {
     public const int ColumnWidth = 340, RowHeight = 76;
     private const int Padding = 14, Gap = 10, MeterWidth = 40, MeterHeight = 54, TextWidth = 120;
+    /// <summary>欄比基本欄寬寬時，多出的空間先給細項文字，最寬到此值。</summary>
+    private const int MaximumTextWidth = 220;
     private const int BaseDpi = 96;
     private const double MinimumValueScale = 0.7;
 
@@ -23,6 +25,7 @@ public static class DetailLayout
         var columns = Columns(clientWidth, dpi);
         var width = Math.Max(0, clientWidth) / columns;
         int P(int logical) => Pixels(logical, dpi);
+        var textWidth = P(TextWidth) + Math.Clamp(width - P(ColumnWidth), 0, P(MaximumTextWidth) - P(TextWidth));
         return Enumerable.Range(0, Math.Max(0, rowCount)).Select(i =>
         {
             var left = i % columns * width;
@@ -30,13 +33,13 @@ public static class DetailLayout
             var meterLeft = left + P(Padding);
             var meterTop = top + (P(RowHeight) - P(MeterHeight)) / 2;
             var textLeft = meterLeft + P(MeterWidth) + P(Gap);
-            var valueLeft = textLeft + P(TextWidth) + P(Gap);
+            var valueLeft = textLeft + textWidth + P(Gap);
             var right = left + width;
             var bottom = top + P(RowHeight);
             return new RowCell(
                 new PixelRect(left, top, right, bottom),
                 new PixelRect(meterLeft, meterTop, meterLeft + P(MeterWidth), meterTop + P(MeterHeight)),
-                new PixelRect(textLeft, top, textLeft + P(TextWidth), bottom),
+                new PixelRect(textLeft, top, textLeft + textWidth, bottom),
                 new PixelRect(valueLeft, top, Math.Max(valueLeft, right - P(Padding)), bottom));
         }).ToList();
     }
