@@ -58,10 +58,21 @@ public struct DarwinProcessSource: ProcessSource {
     }
 
     public func networkTraffic() -> [Int32: RawTraffic]? {
+        let traffic = nettop(["-P", "-J", "bytes_in,bytes_out"]).map(TopParsing.nettop)
+        return traffic?.isEmpty == false ? traffic : nil
+    }
+
+    /// 各連線的累計接收位元組，供下載推估用。
+    public func networkFlows() -> [String: UInt64]? {
+        let flows = nettop(["-n", "-J", "interface,bytes_in,bytes_out"]).map(TopParsing.nettopFlows)
+        return flows?.isEmpty == false ? flows : nil
+    }
+
+    private func nettop(_ arguments: [String]) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
         // 只計 Wi-Fi 與有線介面，排除本機迴路
-        process.arguments = ["-P", "-x", "-L", "1", "-t", "wifi", "-t", "wired", "-J", "bytes_in,bytes_out"]
+        process.arguments = ["-x", "-L", "1", "-t", "wifi", "-t", "wired"] + arguments
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -74,8 +85,7 @@ public struct DarwinProcessSource: ProcessSource {
         process.waitUntilExit()
         timeout.cancel()
         guard process.terminationReason == .exit, process.terminationStatus == 0, let data else { return nil }
-        let traffic = TopParsing.nettop(String(decoding: data, as: UTF8.self))
-        return traffic.isEmpty ? nil : traffic
+        return String(decoding: data, as: UTF8.self)
     }
 
     private func identity(_ pid: pid_t) -> AppIdentity {

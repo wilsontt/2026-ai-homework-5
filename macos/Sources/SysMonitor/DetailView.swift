@@ -139,11 +139,17 @@ private struct MetricRowView: View {
                 }
             }
             .frame(width: Self.textWidth, alignment: .leading)
-            Text(row.value)
-                .font(.system(size: row.percent == nil ? 13 : 22, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundColor(HourglassMeter.accentColor(for: row.percent))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.value)
+                    .font(.system(size: row.percent == nil ? 13 : 22, weight: .bold, design: .rounded)
+                        .monospacedDigit())
+                    .foregroundColor(HourglassMeter.accentColor(for: row.percent))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if row.isEstimate {
+                    EstimateBadge()
+                }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)

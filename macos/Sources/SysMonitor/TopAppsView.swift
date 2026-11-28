@@ -25,12 +25,7 @@ struct TopAppsView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
             if category == .battery || category == .thermal {
-                Text("推估")
-                    .font(.system(size: 10, weight: .semibold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().stroke(Color.orange))
-                    .foregroundColor(.orange)
+                EstimateBadge()
             }
             Spacer(minLength: 0)
         }
@@ -105,6 +100,18 @@ struct TopAppsView: View {
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// 「推估」標籤。
+struct EstimateBadge: View {
+    var body: some View {
+        Text("推估")
+            .font(.system(size: 10, weight: .semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().stroke(Color.orange))
+            .foregroundColor(.orange)
     }
 }
 

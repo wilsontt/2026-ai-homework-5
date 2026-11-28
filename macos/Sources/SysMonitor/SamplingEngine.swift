@@ -28,6 +28,15 @@ final class SamplingEngine: ObservableObject {
     /// 排程世代；舊排程晚到的結果直接丟棄
     private var generation = 0
 
+    /// 下載推估每次要啟動外部程式，間隔固定拉長
+    private static let estimateInterval: TimeInterval = 5
+    private let estimateQueue = DispatchQueue(label: "com.local.sysmonitor.download", qos: .utility)
+    /// 只在 estimateQueue 上使用
+    private let estimator = DownloadEstimator(read: { DarwinProcessSource().networkFlows() })
+    private var downloadEstimate: Double?
+    private var isEstimating = false
+    private var estimateGeneration = 0
+
     init(settings: SettingsStore = SettingsStore()) {
         self.settings = settings
         refreshInterval = settings.refreshInterval
@@ -42,6 +51,7 @@ final class SamplingEngine: ObservableObject {
         let current = generation
         let plan = SamplingPolicy.plan(detailOpen: detailOpen, userInterval: refreshInterval)
         let scale = networkScaleMbps
+        if plan.scope != .full { stopEstimating() }
 
         let sample: () -> Void = { [weak self] in
             guard let self else { return }
@@ -49,7 +59,7 @@ final class SamplingEngine: ObservableObject {
             DispatchQueue.main.async {
                 guard current == self.generation else { return }
                 self.snapshot = result
-                if plan.scope == .full { self.detailSnapshot = result }
+                if plan.scope == .full { self.publishDetail(result) }
             }
         }
         let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -63,6 +73,43 @@ final class SamplingEngine: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self, current == self.generation else { return }
                     self.queue.async(execute: sample)
+                }
+            }
+        }
+    }
+
+    /// 介面接收計數失效時，以推估值補上下載速率。
+    private func publishDetail(_ result: Snapshot) {
+        var detail = result
+        if detail.network.needsDownloadEstimate {
+            startEstimating()
+            detail.network = detail.network.fillingDownload(downloadEstimate)
+        }
+        detailSnapshot = detail
+    }
+
+    private func startEstimating() {
+        guard !isEstimating else { return }
+        isEstimating = true
+        estimate(generation: estimateGeneration, delay: 1)
+    }
+
+    private func stopEstimating() {
+        estimateGeneration += 1
+        isEstimating = false
+        downloadEstimate = nil
+    }
+
+    /// 上一次完成後才排下一次；第一次之後很快再取一次，才有差值可算。
+    private func estimate(generation current: Int, delay: TimeInterval) {
+        estimateQueue.async { [weak self, estimator] in
+            let rate = estimator.refresh()
+            DispatchQueue.main.async {
+                guard let self, current == self.estimateGeneration else { return }
+                self.downloadEstimate = rate
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, current == self.estimateGeneration else { return }
+                    self.estimate(generation: current, delay: Self.estimateInterval)
                 }
             }
         }

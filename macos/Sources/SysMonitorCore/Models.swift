@@ -117,6 +117,8 @@ public struct NetworkInfo: Codable, Equatable {
     @NullEncoded public var uploadBytesPerSec: Double?
     @NullEncoded public var usagePercent: Double?
     public var scaleMbps: Double
+    /// 下載值由各行程流量加總推估（介面接收計數失效時）
+    public var isDownloadEstimated = false
 
     public init(interfaceName: String?, downloadBytesPerSec: Double?, uploadBytesPerSec: Double?, usagePercent: Double?, scaleMbps: Double) {
         _interfaceName = NullEncoded(wrappedValue: interfaceName)

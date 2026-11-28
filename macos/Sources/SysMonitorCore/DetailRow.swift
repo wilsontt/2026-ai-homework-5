@@ -8,6 +8,8 @@ public struct DetailRow: Identifiable, Equatable {
     public let percent: Double?
     public let value: String
     public let details: [String]
+    /// 數值含推估成分，畫面需標示
+    public var isEstimate = false
 }
 
 public enum DetailRows {
@@ -102,15 +104,17 @@ public enum DetailRows {
         let scale = info.scaleMbps >= 1000
             ? String(format: "%.0f Gbps", info.scaleMbps / 1000)
             : String(format: "%.0f Mbps", info.scaleMbps)
+        let estimated = info.isDownloadEstimated
         return DetailRow(id: "network", title: "網路", percent: info.usagePercent,
                          value: total.map(Formatting.speed) ?? unavailableText,
                          details: [
-                             info.downloadBytesPerSec.map { "↓ \(Formatting.speed($0))" }
+                             info.downloadBytesPerSec.map { "↓ \(Formatting.speed($0))" + (estimated ? "（推估）" : "") }
                                  // 只有下載讀不到時要看得出是哪一個方向
                                  ?? (info.uploadBytesPerSec == nil ? unavailableText : "↓ \(unavailableText)"),
                              info.uploadBytesPerSec.map { "↑ \(Formatting.speed($0))" } ?? unavailableText,
                              "\(info.interfaceName ?? unavailableText) · 基準 \(scale)",
-                         ])
+                         ],
+                         isEstimate: estimated)
     }
 
     private static func percentText(_ percent: Double?) -> String {

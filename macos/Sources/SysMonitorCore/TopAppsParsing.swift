@@ -22,6 +22,28 @@ public enum TopParsing {
         return result
     }
 
+    /// `nettop -x -L 1 -J interface,bytes_in,bytes_out` 的連線列：「協定 本端<->遠端,介面,接收,傳送,」。
+    /// - Returns: 實體介面（en*）各連線的累計接收位元組，鍵為「行程|連線」。行程總數列不計。
+    public static func nettopFlows(_ output: String) -> [String: UInt64] {
+        var result: [String: UInt64] = [:]
+        var process = Substring()
+        for line in output.split(whereSeparator: \.isNewline) {
+            var fields = line.split(separator: ",", omittingEmptySubsequences: false)
+            if fields.last?.isEmpty == true { fields.removeLast() }
+            guard fields.count >= 4 else { continue }
+            let label = fields.dropLast(3).joined(separator: ",")
+            guard label.contains("<->") else {
+                process = Substring(label)
+                continue
+            }
+            guard fields[fields.count - 3].hasPrefix("en"),
+                  let received = UInt64(fields[fields.count - 2]) else { continue }
+            let key = "\(process)|\(label)"
+            result[key] = result[key, default: 0] &+ received
+        }
+        return result
+    }
+
     /// `IOUserClientCreator`：「pid 442, WindowServer」。
     public static func gpuCreator(_ text: String) -> Int32? {
         guard text.hasPrefix("pid ") else { return nil }

@@ -91,7 +91,7 @@ snapshot
 ├─ gpu      { name, usagePercent, coreCount }
 ├─ memory   { usagePercent, usedBytes, totalBytes }
 ├─ volumes[]{ name, mountPath, usagePercent, usedBytes, freeBytes, totalBytes }
-├─ network  { interfaceName, downloadBytesPerSec, uploadBytesPerSec, usagePercent, scaleMbps }
+├─ network  { interfaceName, downloadBytesPerSec, uploadBytesPerSec, usagePercent, scaleMbps, isDownloadEstimated }
 ├─ battery  { present, chargePercent, healthPercent, cycleCount, powerMode, powerSource }
 └─ thermal  { cpuCelsius, gpuCelsius, diskCelsius, fans[]{ rpm }, hasFan }
 
@@ -195,7 +195,8 @@ topApps
 ## 10. 交付與已知限制
 
 - 交付兩個免安裝產物：`SysMonitor.app` 與 `SysMonitor.exe`。
-- macOS：介面的接收計數恆為 0 時（測試機 Wi-Fi 出現過），下載、合計與色條顯示「無法讀取」。
+- macOS：介面的接收計數恆為 0 時（測試機 Wi-Fi 重開機後仍如此），明細開啟期間每 5 秒執行一次 `nettop`，以實體介面各連線的接收量差值加總作為下載速率，標示「推估」；取不到時下載、合計與色條顯示「無法讀取」。不得用每行程總數加總（代收流量的防毒程式與原程式會重複計算）。兩次取樣之間就結束的連線算不到。
+- macOS：網路排行以行程為單位，經防毒程式代收的流量可能同時列在原程式與防毒程式，占比因此偏低。
 - 未簽章公證，經網路下載後首次開啟會被 Gatekeeper／SmartScreen 攔下，需手動允許。
 - Windows 多數機器在一般權限下讀不到 CPU 溫度與風扇轉速。
 - 從 macOS 交叉發佈 Windows 單一執行檔，需下載 Microsoft runtime pack；於階段 4a 開頭確認可行。

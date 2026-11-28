@@ -9,8 +9,13 @@ if CommandLine.arguments.contains("--dump-json") {
     let processSource = DarwinProcessSource()
     let topSamplers = TopCategory.allCases.map { (category: $0, sampler: TopSampler(source: processSource)) }
     topSamplers.forEach { _ = $0.sampler.sample($0.category) }
+    let estimator = DownloadEstimator(read: processSource.networkFlows)
+    _ = estimator.refresh()
     Thread.sleep(forTimeInterval: 1)
-    let snapshot = sampler.sample(scope: .full, scaleMbps: 100)
+    var snapshot = sampler.sample(scope: .full, scaleMbps: 100)
+    if snapshot.network.needsDownloadEstimate {
+        snapshot.network = snapshot.network.fillingDownload(estimator.refresh())
+    }
     // 讀不到的類別不列入
     let topApps = topSamplers.compactMap { $0.sampler.sample($0.category) }
     let report = DumpReport(snapshot: snapshot, topApps: topApps)

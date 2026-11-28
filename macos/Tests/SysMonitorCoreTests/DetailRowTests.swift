@@ -149,3 +149,14 @@ private func row(_ id: String, gpu: GPUInfo = .unavailable, battery: BatteryInfo
     let gpu = row("gpu", gpu: GPUInfo(name: "Apple M4 Max", usagePercent: 1, coreCount: 40))
     #expect(gpu.details == ["Apple M4 Max", "40 核心"])
 }
+
+@Test func estimatedDownloadIsLabelled() {
+    var s = snapshot(available: true)
+    s.network = NetworkInfo(interfaceName: "en0", downloadBytesPerSec: nil, uploadBytesPerSec: 1024,
+                            usagePercent: nil, scaleMbps: 100).fillingDownload(2048)
+    let network = DetailRows.build(from: s).first { $0.id == "network" }!
+    #expect(network.isEstimate)
+    #expect(network.value == "3 KB/s")
+    #expect(network.details.first == "↓ 2 KB/s（推估）")
+    #expect(DetailRows.build(from: snapshot(available: true)).allSatisfy { !$0.isEstimate })
+}
