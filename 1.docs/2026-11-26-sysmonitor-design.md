@@ -36,9 +36,9 @@
 
 | 項目 | 內容 |
 | :--- | :--- |
-| 開發語言 | macOS：Swift；Windows：ASP.NET Core（.NET 10）+ Edge 獨立視窗（2026-11-28 修訂：.NET 8 已停止支援） |
+| 開發語言 | macOS：Swift；Windows：C#（.NET 10）+ Windows Forms 原生視窗（2026-11-28 修訂：.NET 8 已停止支援；伺服器不允許安裝 Edge，改用原生視窗） |
 | 程式形式 | macOS、Windows 各一支，不做單一跨平台程式（2026-11-28 定案） |
-| Windows 版本 | Windows 11；Windows Server 2016 以上（桌面體驗版，不支援 Server Core）。需安裝 Microsoft Edge |
+| Windows 版本 | Windows 11；Windows Server 2016 以上（桌面體驗版，不支援 Server Core）。不需安裝任何軟體 |
 | 相依 | 出貨程式零第三方套件（Microsoft 官方 SDK 與 runtime pack 不算） |
 | 權限 | 一般使用者權限 |
 | 開發機 | macOS 27.2、Swift 6.4.2、僅 Command Line Tools（無 Xcode、無 XCTest，有 Swift Testing）、.NET SDK 8 與 10 |
@@ -167,27 +167,27 @@ topApps
 
 ### 7.1 結構
 
-- 單一 ASP.NET Core 程式（`WinExe`，無黑框），內含本機服務、工作列圖示、採集；Windows 11 與 Server 共用同一個執行檔。
+- 單一 Windows Forms 程式（無主控台），內含工作列圖示、明細視窗、採集；Windows 11 與 Server 共用同一個執行檔。不開網路連接埠，不依賴瀏覽器。
 - 啟動後依各資料來源是否讀得到決定顯示內容，不以版本號寫死功能開關；讀不到顯示「無法讀取」。
-- 專案：`windows/SysMonitor.Core`（模型與純計算，可在 macOS 測試）、`windows/SysMonitor`（Win32、本機服務、網頁）、`windows/SysMonitor.Tests`。
-- 靜態網頁嵌入執行檔，發佈為自包含單一檔 `windows/dist/SysMonitor.exe`（win-x64）。
-- `--dump-json` 以導向輸出使用（`SysMonitor.exe --dump-json > out.json`）。非 Windows 平台硬體欄位回 `null`，不做替代數值。〔提案〕
+- 專案：`windows/SysMonitor.Core`（模型、純計算、版面與視窗規則，可在 macOS 測試）、`windows/SysMonitor`（Win32 讀值與畫面，`net10.0-windows`）、`windows/SysMonitor.Tests`（只參照 Core；需要檢查的原生宣告以原始檔連結）。
+- 發佈為自包含單一檔 `windows/dist/SysMonitor.exe`（win-x64）。
+- `--dump-json` 以導向輸出使用（`SysMonitor.exe --dump-json > out.json`）。開發機以單元測試驗證 JSON 結構。
 
 ### 7.2 常駐與明細視窗
 
-- 工作列圖示以 Win32 P/Invoke 實作（`Shell_NotifyIconW`）；圖示畫 9 階色條，提示文字為「CPU x%」；檔案總管重啟後重新加入。
-- 明細：Edge `--app` 視窗，使用專屬設定檔目錄 `%LOCALAPPDATA%\SysMonitor\edge`。
+- 工作列圖示用 `NotifyIcon`：畫 9 階色條，提示文字為「CPU x%」；右鍵選單「開啟明細」、「關閉常駐圖示／結束…」。
 - 左鍵點圖示：未開啟則開啟；被蓋住或最小化則帶到前景；完整看得到則關閉。
-- 置頂：對該視窗設定最上層。最小尺寸 380 × 360（96 DPI，依顯示比例放大）：放開滑鼠後若小於此值，自動放大回最小值；欄寬 340px（2026-11-28 Windows 11 驗收修訂：原 320 寬會切到右側數字）。〔提案〕
-- 保留最小化按鈕（Windows 可從工作列還原）。〔提案〕
-- 紅色關閉鈕、`Ctrl+W`、「關閉明細」只關視窗；`Ctrl+Q` 與「關閉常駐圖示／結束…」跳出對話框「結束程式」／「留在工作列」，預設與 `Esc` 為留下。登出、關機直接結束。
+- 明細視窗：深色、可縮放、可置頂；最小尺寸 380 × 360（96 DPI，依顯示比例放大），拖曳時直接擋住。欄寬 340px，放不下時垂直捲動；數值過長時縮小字級，最小 70%。
+- 第一次開啟於工作區右下角；大小與位置重開後保留，位置在畫面外時移回主螢幕。
+- 保留最小化按鈕（Windows 可從工作列還原）。
+- 關閉鈕、`Ctrl+W`、「關閉明細」只關視窗；`Ctrl+Q` 與「關閉常駐圖示／結束…」跳出對話框「結束程式」／「留在工作列」，預設與 `Esc` 為留下。登出、關機直接結束。
 - 每個登入工作階段只保留一個執行個體（遠端桌面各使用者各自一個）。
-- 找不到 Edge：提示安裝 Microsoft Edge，不改用舊版瀏覽器。〔提案〕
 - 設定存於 `%LOCALAPPDATA%\SysMonitor\settings.json`。
+- Server 2016 的視窗標題列維持系統樣式（不一定是深色）。
 
 ### 7.3 安全
 
-只綁 `127.0.0.1`；每次啟動產生隨機權杖，所有 `/api/*` 需帶 `X-SysMonitor-Token` 標頭並檢查 `Host`。預設埠 5288，被占用時改用空閒埠。權杖以網址片段傳給網頁。〔提案〕
+不監聽任何連接埠，不啟動其他程式（4b 的背景 PowerShell 查詢除外）。設定檔內容視為不可信。
 
 ### 7.4 資料來源
 
@@ -203,7 +203,7 @@ topApps
 
 ### 7.5 與 macOS 版的差異
 
-比照 macOS：各核心顯示（CPU 排行頁）、標題加項目名稱、排行隔列底色（皆於 4c）。不做：下載推估（只因 macOS 測試機的計數異常）。色階在程式內計算，網頁只負責繪製。
+比照 macOS：各核心顯示（CPU 排行頁）、標題加項目名稱、排行隔列底色（皆於 4c）。不做：下載推估（只因 macOS 測試機的計數異常）。畫面由程式自行繪製。
 
 ## 8. 開發階段與驗收條件
 
@@ -213,7 +213,7 @@ topApps
 | 1 | macOS：常駐、明細、結束詢問、CPU、RAM、磁碟區、網路 | 5.5 節逐項實機通過；數值與「活動監視器」相差在 5 個百分點內；每個磁碟區一列 |
 | 2 | macOS：GPU、電池、溫度與風扇 | 欄位為實測值或「無法讀取」；電池健康度與系統資訊相差在 3 個百分點內 |
 | 3 | macOS：排行榜 | 7 類皆可開啟；推估類別有標示；以高負載程式驗證其進入 CPU 前 3 名 |
-| 4a–4c | Windows：依 1–3 同樣順序 | 開發機：建置 0 警告、測試通過、`--dump-json` 結構一致；Windows 11 與 Server 2016 實機由使用者依清單驗收 |
+| 4a–4c | Windows：依 1–3 同樣順序 | 開發機：建置 0 警告、測試通過（含 JSON 結構）；Windows 11 與 Server 2016 實機由使用者依清單驗收 |
 | 5 | 重寫 `README.md`、`CLAUDE.md` | 與實際指令一致 |
 
 每階段結束時建置 0 錯誤 0 警告、測試通過、本機提交一次（不推送遠端），經使用者確認再進下一階段。
@@ -222,8 +222,8 @@ topApps
 
 - macOS：Swift Testing，測 `SysMonitorCore`。
 - Windows：獨立測試專案，允許使用 xUnit（僅測試用，不進出貨程式）。〔提案〕
-- Windows 色階測試讀同一份 `spec/hourglass.json`；網頁不含計算邏輯，不另做 Node 測試（2026-11-28 修訂）。
-- 涵蓋：色階向量、差值與計數器歸零、單位換算、排行合併與取前 10、`null` 序列化、API 權杖拒絕。
+- Windows 色階測試讀同一份 `spec/hourglass.json`（2026-11-28 修訂：改原生視窗後沒有網頁端邏輯）。
+- 涵蓋：色階向量、差值與計數器歸零、單位換算、排行合併與取前 10、`null` 序列化、Windows 版面與視窗規則。
 - 常駐圖示與對話框以人工清單驗收。
 
 ## 10. 交付與已知限制
@@ -233,7 +233,7 @@ topApps
 - macOS：網路排行以行程為單位，經防毒程式代收的流量可能同時列在原程式與防毒程式，占比因此偏低。
 - 未簽章公證，經網路下載後首次開啟會被 Gatekeeper／SmartScreen 攔下，需手動允許。
 - Windows 多數機器在一般權限下讀不到 CPU 溫度與風扇轉速。
-- Windows Server 2016 延伸支援到 2027-01-12；之後不保證 .NET 與 Edge 繼續支援。
+- Windows Server 2016 延伸支援到 2027-01-12；之後不保證 .NET 繼續支援。
 - 從 macOS 交叉發佈 Windows 單一執行檔，需下載 Microsoft runtime pack；於階段 4a 開頭確認可行。
 
 ## 11. 留給實作者決定
