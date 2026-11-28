@@ -1,0 +1,122 @@
+using SysMonitor.Core;
+
+namespace SysMonitor.Tests;
+
+public class ShellPolicyTests
+{
+    [Theory]
+    [InlineData(false, false, QuitDecision.Ask)]
+    [InlineData(false, true, QuitDecision.Ignore)]
+    [InlineData(true, false, QuitDecision.Terminate)]
+    [InlineData(true, true, QuitDecision.Terminate)]
+    public void QuitDecisions(bool system, bool dialogOpen, QuitDecision expected) =>
+        Assert.Equal(expected, QuitPolicy.Decide(system, dialogOpen));
+
+    private static uint Pixel(uint[] image, int size, int x, int y) => image[y * size + x];
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(20)]
+    [InlineData(24)]
+    [InlineData(32)]
+    [InlineData(64)]
+    public void DrawsLitSegmentsFromBottom(int size)
+    {
+        var image = TrayImage.Draw(size, 50); // 5 階
+        Assert.Equal(size * size, image.Length);
+        var center = Enumerable.Range(0, size).Select(y => Pixel(image, size, size / 2, y))
+            .Where(p => p != 0).ToList();
+        // 由上往下：未點亮在上、點亮在下；最底一列是第 0 階顏色
+        Assert.Equal(0xFF000000 | Hourglass.UnlitColor, center[0]);
+        Assert.Equal(0xFF000000 | Hourglass.LitColors[0], center[^1]);
+        Assert.All(image, p => Assert.True(p == 0 || p >> 24 == 0xFF));
+    }
+
+    [Fact]
+    public void HasNineSeparateBarsFromSizeTwenty()
+    {
+        const int size = 32;
+        var image = TrayImage.Draw(size, 100);
+        var column = Enumerable.Range(0, size).Select(y => Pixel(image, size, size / 2, y) != 0).ToList();
+        Assert.Equal(9, column.Select((on, i) => on && (i == 0 || !column[i - 1])).Count(start => start));
+        // 沙漏形：最底階比中間階寬
+        int Width(uint colour) => Enumerable.Range(0, size)
+            .Max(y => Enumerable.Range(0, size).Count(x => Pixel(image, size, x, y) == (0xFF000000 | colour)));
+        Assert.Equal(size, Width(Hourglass.LitColors[0]));
+        Assert.True(Width(Hourglass.LitColors[4]) < size / 2);
+    }
+
+    [Fact]
+    public void UnreadableDrawsAllUnlit() =>
+        Assert.All(TrayImage.Draw(32, null).Where(p => p != 0),
+                   p => Assert.Equal(0xFF000000 | Hourglass.UnlitColor, p));
+
+    [Theory]
+    [InlineData(false, false, false, IconClickAction.Show)]
+    [InlineData(true, true, false, IconClickAction.Show)]
+    [InlineData(true, false, true, IconClickAction.Show)]
+    [InlineData(true, false, false, IconClickAction.Close)]
+    public void IconClick(bool exists, bool minimized, bool covered, IconClickAction expected) =>
+        Assert.Equal(expected, DetailWindowPolicy.IconClick(exists, minimized, covered));
+
+    private static ScreenWindow Window(nint handle, int x, bool topmost = false, bool visible = true) =>
+        new(handle, new PixelRect(x, 0, x + 100, 100), topmost, visible);
+
+    [Fact]
+    public void OverlappingWindowAboveCovers() =>
+        Assert.True(DetailWindowPolicy.IsCovered(1, [Window(2, 99), Window(1, 0)]));
+
+    [Fact]
+    public void WindowsThatHideNothingAreIgnored() =>
+        Assert.False(DetailWindowPolicy.IsCovered(1,
+        [
+            Window(2, 100),                     // 只相鄰
+            Window(3, 0, topmost: true),        // 其他層級（工作列等）
+            Window(4, 0, visible: false),
+            Window(1, 0),
+            Window(5, 0),                       // 在下面
+        ]));
+
+    [Fact]
+    public void PinnedWindowComparesWithinTopmost() =>
+        Assert.True(DetailWindowPolicy.IsCovered(1, [Window(2, 0, true), Window(1, 0, true)]));
+
+    [Fact]
+    public void MissingWindowCountsAsCovered() => Assert.True(DetailWindowPolicy.IsCovered(1, []));
+
+    [Fact]
+    public void MinimumSizeEnlargesOnlyWhenSmaller()
+    {
+        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(320, 360), 96));
+        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(900, 700), 96));
+        Assert.Equal(new PixelSize(320, 700), DetailWindowPolicy.Enlarged(new PixelSize(100, 700), 96));
+        Assert.Equal(new PixelSize(480, 540), DetailWindowPolicy.Enlarged(new PixelSize(400, 400), 144)); // 150%
+        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(320, 360), 0)); // DPI 讀不到視為 96
+    }
+
+    [Fact]
+    public void FindsEdgeInEitherProgramFiles()
+    {
+        string[] roots = [@"C:\Program Files (x86)", "", @"C:\Program Files"];
+        var expected = Path.Combine(@"C:\Program Files", "Microsoft", "Edge", "Application", "msedge.exe");
+        Assert.Equal(expected, EdgeLocator.Find(roots, path => path == expected));
+    }
+
+    [Fact]
+    public void MissingEdgeShowsInstallPrompt()
+    {
+        Assert.Null(EdgeLocator.Find([@"C:\Program Files", ""], _ => false));
+        Assert.Contains("Microsoft Edge", EdgeLocator.MissingMessage);
+    }
+
+    [Fact]
+    public void EdgeArgumentsIsolateProfileAndCarryTokenInFragment()
+    {
+        var arguments = EdgeLocator.Arguments(5288, "ABC", @"C:\Users\a b\edge", new PixelSize(360, 620));
+        Assert.Equal(
+        [
+            "--app=http://127.0.0.1:5288/#ABC", @"--user-data-dir=C:\Users\a b\edge", "--no-first-run",
+            "--no-default-browser-check", "--window-size=360,620",
+        ], arguments);
+    }
+}
