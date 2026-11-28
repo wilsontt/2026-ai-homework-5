@@ -6,6 +6,7 @@ struct DetailView: View {
 
     @ObservedObject var engine: SamplingEngine
     @ObservedObject var windowState: DetailWindowState
+    @ObservedObject var topApps: TopAppsEngine
     let onCloseDetail: () -> Void
     let onQuitRequest: () -> Void
 
@@ -13,7 +14,7 @@ struct DetailView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            list
+            content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             footer
@@ -36,6 +37,15 @@ struct DetailView: View {
             .padding(.vertical, 10)
     }
 
+    /// 點了某一列就以前 10 名清單蓋住列表。
+    @ViewBuilder private var content: some View {
+        if let category = topApps.category {
+            TopAppsView(category: category, engine: topApps)
+        } else {
+            list
+        }
+    }
+
     @ViewBuilder private var list: some View {
         if let snapshot = engine.detailSnapshot {
             let rows = DetailRows.build(from: snapshot)
@@ -43,7 +53,7 @@ struct DetailView: View {
                 ScrollView {
                     LazyVGrid(columns: columns(width: proxy.size.width), spacing: 0) {
                         ForEach(rows) { row in
-                            MetricRowView(row: row).frame(height: Self.rowHeight)
+                            rowButton(row)
                         }
                     }
                 }
@@ -51,6 +61,25 @@ struct DetailView: View {
         } else {
             Text("讀取中…")
                 .foregroundColor(.secondary)
+        }
+    }
+
+    @ViewBuilder private func rowButton(_ row: DetailRow) -> some View {
+        if let category = TopCategory(rowID: row.id) {
+            Button {
+                topApps.open(category)
+            } label: {
+                MetricRowView(row: row)
+                    .frame(height: Self.rowHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { inside in
+                if inside { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+            }
+            .accessibilityHint("顯示\(TopAppsText.title(category))")
+        } else {
+            MetricRowView(row: row).frame(height: Self.rowHeight)
         }
     }
 

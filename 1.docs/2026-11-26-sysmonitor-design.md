@@ -107,13 +107,16 @@ topApps
 - 點擊後在明細視窗內覆蓋顯示，有返回鈕；開啟期間每 3 秒更新。〔提案〕
 - 任何磁碟區列都顯示同一份「全機磁碟讀寫速率」排行，並註明不分磁碟區。〔提案〕
 - 因權限而看不到其他使用者或系統行程時，清單下方註明。
+- CPU 排行的百分比是占整台電腦的比例。
+- 推估分數（0–100）= `0.8 × CPU 百分比 + 0.2 × min(100, 磁碟位元組每秒 ÷ 100,000,000 × 100)`。
+- 同一 APP 以執行檔路徑中最外層的 `.app` 判定；沒有 `.app` 用行程名稱。數值為 0 的 APP 不列出。
 
 | 類別 | macOS | Windows |
 | :--- | :--- | :--- |
 | CPU、RAM | 實測 | 實測 |
 | 磁碟 | 實測（限可讀取的行程） | 實測（同左） |
 | 網路 | 實測（`nettop`） | 推估：依 TCP 連線數 |
-| GPU | 能取得每行程數值則實測，否則推估（第 3 階段以試作確認） | 實測（PDH `GPU Engine`），不支援則「無法讀取」 |
+| GPU | 實測（各行程累計 GPU 時間；2026-11-28 試作確認） | 實測（PDH `GPU Engine`），不支援則「無法讀取」 |
 | 電池、溫度 | 推估：CPU 與磁碟活躍度 | 推估：同左 |
 
 ### 5.5 生命週期
@@ -150,7 +153,7 @@ topApps
 | CPU、RAM | Mach `host_processor_info`、`host_statistics64` |
 | 磁碟區 | `FileManager.mountedVolumeURLs` |
 | 網路 | `sysctl` `NET_RT_IFLIST2`（64 位元計數器），實體介面 |
-| GPU | IOKit `IOAccelerator` 的 `PerformanceStatistics` |
+| GPU | IOKit `AGXDeviceUserClient` 累計 GPU 時間的差值；硬體不提供時用 `IOAccelerator` 的 `PerformanceStatistics`（2026-11-28 修訂：後者在有負載時常回報 0） |
 | 電池、電力模式 | IOKit `AppleSmartBattery`、`ProcessInfo`、`pmset` |
 | 溫度、風扇 | `AppleSMC`（非公開介面，讀不到即 `null`；2026-11-28 修訂，不使用 `IOHIDEventSystemClient`） |
 | 排行榜 | `libproc`（`proc_pid_rusage`）、`nettop` |
@@ -191,6 +194,7 @@ topApps
 ## 10. 交付與已知限制
 
 - 交付兩個免安裝產物：`SysMonitor.app` 與 `SysMonitor.exe`。
+- macOS：介面的接收計數恆為 0 時（測試機 Wi-Fi 出現過），下載、合計與色條顯示「無法讀取」。
 - 未簽章公證，經網路下載後首次開啟會被 Gatekeeper／SmartScreen 攔下，需手動允許。
 - Windows 多數機器在一般權限下讀不到 CPU 溫度與風扇轉速。
 - 從 macOS 交叉發佈 Windows 單一執行檔，需下載 Microsoft runtime pack；於階段 4a 開頭確認可行。

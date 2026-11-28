@@ -24,6 +24,7 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
 
     private let engine: SamplingEngine
     private let windowState: DetailWindowState
+    private let topApps = TopAppsEngine()
     private let window: NSWindow
     private var subscription: AnyCancellable?
     /// 本次執行是否已決定過視窗位置
@@ -39,6 +40,7 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
         let view = DetailView(
             engine: engine,
             windowState: windowState,
+            topApps: topApps,
             onCloseDetail: { [weak self] in self?.window.performClose(nil) },
             onQuitRequest: onQuitRequest)
         let host = NSHostingController(rootView: view)
@@ -140,5 +142,6 @@ final class DetailWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         // 被其他視窗蓋住仍算開著；只有關閉才降為只取圖示資料
         engine.detailOpen = false
+        topApps.close() // 關窗後停止排行取樣，重開時回到列表
     }
 }
