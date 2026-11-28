@@ -40,7 +40,7 @@ internal sealed class TrayContext : ApplicationContext
             _dispatcher.BeginInvoke(() =>
             {
                 UpdateIcon(snapshot.Cpu.UsagePercent);
-                _detail?.Render(_sampling.Rows());
+                _detail?.Render(_sampling.Rows(), _sampling.Detail);
             });
         }
         catch (InvalidOperationException)

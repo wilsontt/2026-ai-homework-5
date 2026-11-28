@@ -14,6 +14,8 @@ internal sealed class DetailForm : Form
     private readonly SamplingService _sampling;
     private readonly SettingsStore _settings;
     private readonly RowPanel _rows = new() { Dock = DockStyle.Fill };
+    private readonly RankingPanel _ranking = new() { Dock = DockStyle.Fill, Visible = false };
+    private readonly RankingEngine _engine;
 
     public event Action? QuitRequested;
 
@@ -24,7 +26,7 @@ internal sealed class DetailForm : Form
         // 版面以 96 DPI 定義，由 Windows Forms 依顯示比例放大
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "系統資源監控";
+        Text = TopAppsText.WindowTitle(null);
         BackColor = Background;
         ForeColor = Color.White;
         Font = new Font("Microsoft JhengHei UI", 9);
@@ -32,15 +34,54 @@ internal sealed class DetailForm : Form
         KeyPreview = true;
         ShowIcon = false;
         TopMost = settings.IsPinned;
+        _engine = new RankingEngine(this, _ranking.ShowResult);
+        _rows.RowClicked += OpenRanking;
+        _ranking.Back += CloseRanking;
         // 後加入的 Dock 控制項先排版，Fill 要最先加入
         Controls.Add(_rows);
+        Controls.Add(_ranking);
         Controls.Add(Header());
         Controls.Add(Footer());
         ResumeLayout(false);
         PerformLayout();
     }
 
-    public void Render(IReadOnlyList<DetailRow> rows) => _rows.Render(rows);
+    public void Render(IReadOnlyList<DetailRow> rows, Snapshot? snapshot)
+    {
+        _rows.Render(rows);
+        if (_ranking.Visible) _ranking.UpdateSnapshot(snapshot);
+    }
+
+    private void OpenRanking(DetailRow row)
+    {
+        if (TopAppsText.CategoryFor(row.Id) is not { } category) return;
+        Text = TopAppsText.WindowTitle(row.Title);
+        _ranking.Begin(category, _sampling.Detail);
+        _ranking.Visible = true;
+        _rows.Visible = false;
+        _engine.Start(category);
+    }
+
+    private void CloseRanking()
+    {
+        _engine.Stop();
+        Text = TopAppsText.WindowTitle(null);
+        _rows.Visible = true;
+        _ranking.Visible = false;
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        // 建構期間就可能觸發，此時取樣器還沒建立
+        if (_engine is not null) _engine.Paused = WindowState == FormWindowState.Minimized;
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _engine.Stop();
+        base.OnFormClosed(e);
+    }
 
     /// <summary>帶到最前面。</summary>
     public void BringForward()
@@ -185,6 +226,9 @@ internal sealed class DetailForm : Form
     {
         switch (keyData)
         {
+            case Keys.Escape when _ranking.Visible:
+                CloseRanking();
+                return true;
             case Keys.Control | Keys.W:
                 Close();
                 return true;
