@@ -44,12 +44,27 @@ public struct CPUInfo: Codable, Equatable {
     @NullEncoded public var userPercent: Double?
     @NullEncoded public var systemPercent: Double?
     public var coreCount: Int
+    /// 依邏輯核心編號排列；明細關閉時為空
+    public var cores: [CoreInfo]
 
-    public init(usagePercent: Double?, userPercent: Double?, systemPercent: Double?, coreCount: Int) {
+    public init(usagePercent: Double?, userPercent: Double?, systemPercent: Double?, coreCount: Int,
+                cores: [CoreInfo] = []) {
         _usagePercent = NullEncoded(wrappedValue: usagePercent)
         _userPercent = NullEncoded(wrappedValue: userPercent)
         _systemPercent = NullEncoded(wrappedValue: systemPercent)
         self.coreCount = coreCount
+        self.cores = cores
+    }
+}
+
+public struct CoreInfo: Codable, Equatable {
+    @NullEncoded public var usagePercent: Double?
+    /// "performance"、"efficiency"；不明為 nil
+    @NullEncoded public var kind: String?
+
+    public init(usagePercent: Double?, kind: String?) {
+        _usagePercent = NullEncoded(wrappedValue: usagePercent)
+        _kind = NullEncoded(wrappedValue: kind)
     }
 }
 
@@ -57,9 +72,12 @@ public struct GPUInfo: Codable, Equatable {
     @NullEncoded public var name: String?
     @NullEncoded public var usagePercent: Double?
 
-    public init(name: String?, usagePercent: Double?) {
+    @NullEncoded public var coreCount: Int?
+
+    public init(name: String?, usagePercent: Double?, coreCount: Int? = nil) {
         _name = NullEncoded(wrappedValue: name)
         _usagePercent = NullEncoded(wrappedValue: usagePercent)
+        _coreCount = NullEncoded(wrappedValue: coreCount)
     }
 }
 

@@ -144,3 +144,8 @@ private func row(_ id: String, gpu: GPUInfo = .unavailable, battery: BatteryInfo
     #expect(network.percent == nil)
     #expect(network.details == ["↓ 無法讀取", "↑ 1 KB/s", "en0 · 基準 100 Mbps"])
 }
+
+@Test func gpuRowShowsCoreCount() {
+    let gpu = row("gpu", gpu: GPUInfo(name: "Apple M4 Max", usagePercent: 1, coreCount: 40))
+    #expect(gpu.details == ["Apple M4 Max", "40 核心"])
+}

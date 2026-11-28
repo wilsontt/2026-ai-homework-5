@@ -116,3 +116,8 @@ private func values(current: Int? = 83, max: Int? = 100, nominal: Int? = 8605, r
     #expect(SMCValue.decode(type: "ui8 ", bytes: []) == nil)
     #expect(SMCValue.decode(type: "ch8*", bytes: [1, 2, 3, 4]) == nil)
 }
+
+@Test func gpuKeepsCoreCount() {
+    #expect(Calculations.gpu([RawGPU(name: "A", utilization: 1, coreCount: 40)]).coreCount == 40)
+    #expect(Calculations.gpu([RawGPU(name: "A", utilization: 1, coreCount: 0)]).coreCount == nil)
+}

@@ -24,6 +24,8 @@ public final class Sampler {
     private let now: () -> Date
     private var previousCPU: (ticks: [CPUTicks], time: Date)?
     private var lastCPUUsage: CPUUsage?
+    private var lastCoreUsages: [Double?] = []
+    private var coreKinds: [String?] = []
     private var previousNetwork: (counters: [InterfaceCounter], time: Date)?
     private var lastNetworkRate: NetworkRate?
     private var previousGPU: (times: [Int32: UInt64], time: Date)?
@@ -50,7 +52,8 @@ public final class Sampler {
         return Snapshot(
             timestamp: time,
             cpu: CPUInfo(usagePercent: cpu?.usage, userPercent: cpu?.user, systemPercent: cpu?.system,
-                         coreCount: ProcessInfo.processInfo.processorCount),
+                         coreCount: ProcessInfo.processInfo.processorCount,
+                         cores: full ? cores() : []),
             gpu: full ? sampleGPU(at: time) : .unavailable,
             memory: memory,
             volumes: full ? sampleVolumes(at: time) : [],
@@ -70,12 +73,16 @@ public final class Sampler {
         guard let ticks = source.cpuTicks() else {
             previousCPU = nil
             lastCPUUsage = nil
+            lastCoreUsages = []
             return nil
         }
         if let previous = previousCPU {
             let elapsed = time.timeIntervalSince(previous.time)
             if elapsed >= 0, elapsed < Self.minimumInterval { return lastCPUUsage }
             lastCPUUsage = Calculations.cpuUsage(previous: previous.ticks, current: ticks)
+            lastCoreUsages = Calculations.coreUsages(previous: previous.ticks, current: ticks)
+        } else {
+            lastCoreUsages = ticks.map { _ in nil }
         }
         previousCPU = (ticks, time)
         return lastCPUUsage
@@ -98,6 +105,17 @@ public final class Sampler {
         previousNetwork = (counters, time)
         lastNetworkRate = rate
         return rate
+    }
+
+    private func cores() -> [CoreInfo] {
+        // 核心類型不會變，讀到後就沿用
+        if coreKinds.isEmpty { coreKinds = source.coreKinds() }
+        // 讀不到使用率時仍保留各核心位置
+        let usages = lastCoreUsages.isEmpty
+            ? Array(repeating: nil, count: ProcessInfo.processInfo.processorCount) : lastCoreUsages
+        return usages.enumerated().map { index, usage in
+            CoreInfo(usagePercent: usage, kind: index < coreKinds.count ? coreKinds[index] : nil)
+        }
     }
 
     /// 系統的 Device Utilization % 在有負載時常回報 0，優先用累計 GPU 時間的差值。

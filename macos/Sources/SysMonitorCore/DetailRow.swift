@@ -22,7 +22,7 @@ public enum DetailRows {
     private static func gpu(_ info: GPUInfo) -> DetailRow {
         DetailRow(id: "gpu", title: "GPU", percent: info.usagePercent,
                   value: percentText(info.usagePercent),
-                  details: [info.name ?? unavailableText])
+                  details: [info.name ?? unavailableText] + (info.coreCount.map { ["\($0) 核心"] } ?? []))
     }
 
     /// 色條代表已消耗電量，電量越低越紅；大字仍顯示剩餘電量。

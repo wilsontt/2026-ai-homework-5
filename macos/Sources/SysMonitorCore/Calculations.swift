@@ -23,6 +23,12 @@ public enum Calculations {
         return (min(100, userPercent + systemPercent), userPercent, systemPercent)
     }
 
+    /// 各邏輯核心的使用率；長度同 current，核心數不同或該核心沒有差值為 nil。
+    public static func coreUsages(previous: [CPUTicks], current: [CPUTicks]) -> [Double?] {
+        guard previous.count == current.count else { return current.map { _ in nil } }
+        return zip(previous, current).map { old, new in cpuUsage(previous: [old], current: [new])?.usage }
+    }
+
     /// 與「活動監視器」相近的已用記憶體：App 記憶體 + wired + 壓縮。
     public static func memory(_ pages: MemoryPages) -> MemoryInfo {
         guard pages.totalBytes > 0 else {

@@ -5,8 +5,9 @@ import Foundation
 public struct RawGPU: Equatable {
     public var name: String?
     public var utilization: Double?
-    public init(name: String?, utilization: Double?) {
-        (self.name, self.utilization) = (name, utilization)
+    public var coreCount: Int?
+    public init(name: String?, utilization: Double?, coreCount: Int? = nil) {
+        (self.name, self.utilization, self.coreCount) = (name, utilization, coreCount)
     }
 }
 
@@ -70,7 +71,8 @@ extension Calculations {
     public static func gpu(_ gpus: [RawGPU]) -> GPUInfo {
         let readings = gpus.map { gpu -> GPUInfo in
             let usage = gpu.utilization.flatMap { $0.isFinite && $0 >= 0 ? min($0, 100) : nil }
-            return GPUInfo(name: gpu.name, usagePercent: usage)
+            return GPUInfo(name: gpu.name, usagePercent: usage,
+                           coreCount: gpu.coreCount.flatMap { $0 > 0 ? $0 : nil })
         }
         return readings.max { ($0.usagePercent ?? -1) < ($1.usagePercent ?? -1) } ?? .unavailable
     }

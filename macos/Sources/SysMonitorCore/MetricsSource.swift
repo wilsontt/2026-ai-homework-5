@@ -39,6 +39,8 @@ public struct RawVolume: Equatable {
 public protocol MetricsSource {
     func cpuTicks() -> [CPUTicks]?
     func memoryPages() -> MemoryPages?
+    /// 依邏輯核心編號的類型（"performance"、"efficiency"、不明為 nil）；讀不到回傳空陣列
+    func coreKinds() -> [String?]
     func interfaceCounters() -> [InterfaceCounter]?
     func volumes() -> [RawVolume]
     func gpus() -> [RawGPU]

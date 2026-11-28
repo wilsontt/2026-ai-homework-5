@@ -42,5 +42,7 @@ private func emptySnapshot() -> Snapshot {
     let snapshot = try #require(object["snapshot"] as? [String: Any])
     #expect(Set(snapshot.keys) == ["timestamp", "cpu", "gpu", "memory", "volumes", "network", "battery", "thermal"])
     let gpu = try #require(snapshot["gpu"] as? [String: Any])
-    #expect(Set(gpu.keys) == ["name", "usagePercent"])
+    #expect(Set(gpu.keys) == ["name", "usagePercent", "coreCount"])
+    let cpu = try #require(snapshot["cpu"] as? [String: Any])
+    #expect(Set(cpu.keys) == ["usagePercent", "userPercent", "systemPercent", "coreCount", "cores"])
 }

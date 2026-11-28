@@ -21,6 +21,9 @@ private final class FakeSource: MetricsSource {
 
     func gpus() -> [RawGPU] { gpuCalls += 1; return rawGPUs }
     var gpuNanos: [Int32: UInt64]?
+    var kinds: [String?] = ["performance"]
+    private(set) var kindCalls = 0
+    func coreKinds() -> [String?] { kindCalls += 1; return kinds }
     func gpuTimes() -> [Int32: UInt64]? { gpuNanos }
     func battery() -> RawBattery? { batteryCalls += 1; return rawBattery }
     func thermal() -> RawThermal? { thermalCalls += 1; return rawThermal }
@@ -252,4 +255,47 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
 @Test func gpuFallsBackToDeviceUtilizationWithoutAccumulatedTime() {
     let (sampler, _, _) = makeSampler()
     #expect(sampler.sample(scope: .full, scaleMbps: 100).gpu.usagePercent == 25)
+}
+
+@Test func coresCarryUsageAndKind() {
+    let (sampler, source, clock) = makeSampler()
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).cpu.cores
+            == [CoreInfo(usagePercent: nil, kind: "performance")])
+    source.advance()
+    clock.time += 1
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).cpu.cores
+            == [CoreInfo(usagePercent: 50, kind: "performance")])
+    #expect(source.kindCalls == 1)
+}
+
+@Test func shortIntervalKeepsCoreUsage() {
+    let (sampler, source, clock) = makeSampler()
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.advance()
+    clock.time += 1
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    clock.time += 0.1
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).cpu.cores.first?.usagePercent == 50)
+}
+
+@Test func iconOnlySkipsCores() {
+    let (sampler, source, _) = makeSampler()
+    #expect(sampler.sample(scope: .iconOnly, scaleMbps: 100).cpu.cores.isEmpty)
+    #expect(source.kindCalls == 0)
+}
+
+@Test func unreadableTicksKeepGrayCores() {
+    let (sampler, source, _) = makeSampler()
+    source.ticks = nil
+    let cores = sampler.sample(scope: .full, scaleMbps: 100).cpu.cores
+    #expect(cores.count == ProcessInfo.processInfo.processorCount)
+    #expect(cores.allSatisfy { $0.usagePercent == nil })
+}
+
+@Test func missingKindsAreRetriedAndLeftUnknown() {
+    let (sampler, source, _) = makeSampler()
+    source.kinds = []
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).cpu.cores.first?.kind == nil)
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(source.kindCalls == 2)
 }

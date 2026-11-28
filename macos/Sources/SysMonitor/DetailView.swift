@@ -51,10 +51,14 @@ struct DetailView: View {
             let rows = DetailRows.build(from: snapshot)
             GeometryReader { proxy in
                 ScrollView {
-                    LazyVGrid(columns: columns(width: proxy.size.width), spacing: 0) {
-                        ForEach(rows) { row in
-                            rowButton(row)
+                    let count = columnCount(width: proxy.size.width)
+                    // 各核心區塊插在含 CPU 的第一列格線之後
+                    VStack(spacing: 0) {
+                        grid(Array(rows.prefix(count)), columnCount: count)
+                        if !snapshot.cpu.cores.isEmpty {
+                            CoreUsageView(groups: CoreGroups.build(snapshot.cpu.cores))
                         }
+                        grid(Array(rows.dropFirst(count)), columnCount: count)
                     }
                 }
             }
@@ -83,9 +87,17 @@ struct DetailView: View {
         }
     }
 
-    private func columns(width: CGFloat) -> [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 0),
-              count: GridLayout.columnCount(width: Double(width)))
+    private func columnCount(width: CGFloat) -> Int {
+        GridLayout.columnCount(width: Double(width))
+    }
+
+    private func grid(_ rows: [DetailRow], columnCount: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columnCount),
+                  spacing: 0) {
+            ForEach(rows) { row in
+                rowButton(row)
+            }
+        }
     }
 
     private var footer: some View {

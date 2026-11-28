@@ -69,8 +69,8 @@
 
 | 列 | 色條代表 | 大字數字 | 細項 |
 | :--- | :--- | :--- | :--- |
-| CPU | 總使用率 | % | User、System、核心數 |
-| GPU | 使用率 | % | 名稱 |
+| CPU | 總使用率 | % | User、System、核心數；列下方另有各核心環形圖（見[每核心設計](2026-11-28-per-core-design.md)） |
+| GPU | 使用率 | % | 名稱、核心數（系統不提供逐核使用量） |
 | RAM | 使用率 | % | 已用／總量 |
 | 磁碟區（每個一列） | 容量使用率 | % | 名稱、已用／可用／總量 |
 | 網路 | 上下傳合計 ÷ 基準頻寬 | 合計速率 | ↓、↑、介面、基準（100 Mbps／1 Gbps） |
@@ -87,8 +87,8 @@
 ```text
 snapshot
 ├─ timestamp
-├─ cpu      { usagePercent, userPercent, systemPercent, coreCount }
-├─ gpu      { name, usagePercent }
+├─ cpu      { usagePercent, userPercent, systemPercent, coreCount, cores[]{ usagePercent, kind } }
+├─ gpu      { name, usagePercent, coreCount }
 ├─ memory   { usagePercent, usedBytes, totalBytes }
 ├─ volumes[]{ name, mountPath, usagePercent, usedBytes, freeBytes, totalBytes }
 ├─ network  { interfaceName, downloadBytesPerSec, uploadBytesPerSec, usagePercent, scaleMbps }
@@ -150,7 +150,7 @@ topApps
 
 | 資料 | 來源 |
 | :--- | :--- |
-| CPU、RAM | Mach `host_processor_info`、`host_statistics64` |
+| CPU、RAM | Mach `host_processor_info`、`host_statistics64`；核心類型讀 `IODeviceTree` 的 `cluster-type` |
 | 磁碟區 | `FileManager.mountedVolumeURLs` |
 | 網路 | `sysctl` `NET_RT_IFLIST2`（64 位元計數器），實體介面 |
 | GPU | IOKit `AGXDeviceUserClient` 累計 GPU 時間的差值；硬體不提供時用 `IOAccelerator` 的 `PerformanceStatistics`（2026-11-28 修訂：後者在有負載時常回報 0） |

@@ -5,6 +5,7 @@ import IOKit
 extension DarwinMetricsSource {
     private static let pmsetTimeout: DispatchTimeInterval = .seconds(1)
     private static let maximumFans = 16
+    private static let maximumCores = 1024
 
     public func gpus() -> [RawGPU] {
         var iterator: io_iterator_t = 0
@@ -21,9 +22,34 @@ extension DarwinMetricsSource {
                 String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
             }
             result.append(RawGPU(name: name,
-                                 utilization: (statistics?["Device Utilization %"] as? NSNumber)?.doubleValue))
+                                 utilization: (statistics?["Device Utilization %"] as? NSNumber)?.doubleValue,
+                                 coreCount: (property(service, "gpu-core-count") as? NSNumber)?.intValue))
         }
         return result
+    }
+
+    /// 由裝置樹的 CPU 節點讀 `cluster-type`（E／P）與 `logical-cpu-id`。
+    public func coreKinds() -> [String?] {
+        let cpus = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/cpus")
+        guard cpus != 0 else { return [] }
+        defer { IOObjectRelease(cpus) }
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryGetChildIterator(cpus, "IODeviceTree", &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var kinds: [Int: String] = [:]
+        while case let cpu = IOIteratorNext(iterator), cpu != 0 {
+            defer { IOObjectRelease(cpu) }
+            guard let id = (property(cpu, "logical-cpu-id") as? NSNumber)?.intValue,
+                  (0..<Self.maximumCores).contains(id),
+                  let type = (property(cpu, "cluster-type") as? Data)?.first else { continue }
+            switch type {
+            case UInt8(ascii: "P"): kinds[id] = "performance"
+            case UInt8(ascii: "E"): kinds[id] = "efficiency"
+            default: continue
+            }
+        }
+        guard let last = kinds.keys.max() else { return [] }
+        return (0...last).map { kinds[$0] }
     }
 
     public func gpuTimes() -> [Int32: UInt64]? {
