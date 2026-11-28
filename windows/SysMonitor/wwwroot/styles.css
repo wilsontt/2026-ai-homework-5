@@ -22,7 +22,7 @@ h1 { margin: 0; font-size: 13px; }
 .pin { position: absolute; right: 12px; font-size: 11px; }
 main {
   flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
 }
 .message { text-align: center; color: var(--muted); padding: 24px; grid-column: 1 / -1; }
 .row { display: flex; align-items: center; gap: 10px; height: 76px; padding: 0 14px; }
@@ -34,7 +34,7 @@ main {
 .b0.lit { background: var(--c0); } .b1.lit { background: var(--c1); } .b2.lit { background: var(--c2); }
 .b3.lit { background: var(--c3); } .b4.lit { background: var(--c4); } .b5.lit { background: var(--c5); }
 .b6.lit { background: var(--c6); } .b7.lit { background: var(--c7); } .b8.lit { background: var(--c8); }
-.text { width: 130px; flex: none; min-width: 0; }
+.text { width: 120px; flex: none; min-width: 0; }
 .title, .detail { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title { font-size: 12px; font-weight: 600; }
 .detail { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }

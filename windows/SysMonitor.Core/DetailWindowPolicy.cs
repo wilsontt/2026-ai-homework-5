@@ -16,8 +16,8 @@ public record ScreenWindow(nint Handle, PixelRect Bounds, bool IsTopmost, bool I
 
 public static class DetailWindowPolicy
 {
-    /// <summary>96 DPI 下的最小尺寸。</summary>
-    public static readonly PixelSize MinimumSize = new(320, 360);
+    /// <summary>96 DPI 下視窗外框的最小尺寸；寬度含邊框與捲軸後仍放得下完整一欄。</summary>
+    public static readonly PixelSize MinimumSize = new(380, 360);
     private const int BaseDpi = 96;
 
     /// <summary>看得完整的視窗，點圖示就關閉；未開啟、最小化或被蓋住則叫到前面。</summary>

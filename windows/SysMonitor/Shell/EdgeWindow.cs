@@ -14,7 +14,7 @@ internal sealed unsafe class EdgeWindow(int port, string token, string profileFo
     private const string WindowClassName = "Chrome_WidgetWin_1";
     private const string WindowTitle = "系統資源監控";
     private const string TaskbarClassName = "Shell_TrayWnd";
-    private static readonly PixelSize DefaultSize = new(360, 620);
+    private static readonly PixelSize DefaultSize = new(400, 620);
     /// <summary>啟動 Edge 後最多等這麼久視窗出現。</summary>
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(15);
 

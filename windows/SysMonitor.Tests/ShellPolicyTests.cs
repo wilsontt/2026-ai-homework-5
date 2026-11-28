@@ -87,11 +87,11 @@ public class ShellPolicyTests
     [Fact]
     public void MinimumSizeEnlargesOnlyWhenSmaller()
     {
-        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(320, 360), 96));
+        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(380, 360), 96));
         Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(900, 700), 96));
-        Assert.Equal(new PixelSize(320, 700), DetailWindowPolicy.Enlarged(new PixelSize(100, 700), 96));
-        Assert.Equal(new PixelSize(480, 540), DetailWindowPolicy.Enlarged(new PixelSize(400, 400), 144)); // 150%
-        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(320, 360), 0)); // DPI 讀不到視為 96
+        Assert.Equal(new PixelSize(380, 700), DetailWindowPolicy.Enlarged(new PixelSize(320, 700), 96));
+        Assert.Equal(new PixelSize(570, 540), DetailWindowPolicy.Enlarged(new PixelSize(400, 400), 144)); // 150%
+        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(380, 360), 0)); // DPI 讀不到視為 96
     }
 
     [Fact]
