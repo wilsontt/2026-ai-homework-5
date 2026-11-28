@@ -82,8 +82,21 @@ public struct DarwinProcessSource: ProcessSource {
         var buffer = [CChar](repeating: 0, count: Self.pathCapacity)
         let path = proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? Self.text(buffer) : nil
         var name = [CChar](repeating: 0, count: 256)
-        let fallback = proc_name(pid, &name, UInt32(name.count)) > 0 ? Self.text(name) : "PID \(pid)"
+        let fallback = proc_name(pid, &name, UInt32(name.count)) > 0 ? Self.text(name)
+            : Self.kernelName(pid) ?? "PID \(pid)"
         return TopParsing.appIdentity(path: path, fallback: fallback)
+    }
+
+    /// libproc 查不到名稱的系統行程（如 WindowServer）改問核心行程表。
+    private static func kernelName(_ pid: pid_t) -> String? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let name = withUnsafeBytes(of: info.kp_proc.p_comm) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        return name.isEmpty ? nil : name
     }
 
     private static func text(_ buffer: [CChar]) -> String {
