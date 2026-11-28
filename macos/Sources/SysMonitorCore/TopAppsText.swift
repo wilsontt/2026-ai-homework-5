@@ -2,6 +2,18 @@ import Foundation
 
 /// 排行畫面的文字。
 public enum TopAppsText {
+    public static let gpuPerCoreNote = "系統不提供 GPU 逐核使用量"
+
+    /// 視窗上方標題；開啟排行時附上所點項目的名稱。
+    public static func windowTitle(item: String?) -> String {
+        item.map { "系統資源監控 · \($0)" } ?? "系統資源監控"
+    }
+
+    public static func gpuSummary(_ info: GPUInfo) -> String {
+        let usage = "整體 \(CoreGroups.text(info.usagePercent))"
+        return info.coreCount.map { "\(usage) · \($0) 核心" } ?? usage
+    }
+
     public static func title(_ category: TopCategory) -> String {
         switch category {
         case .cpu: return "CPU 前 10 名"

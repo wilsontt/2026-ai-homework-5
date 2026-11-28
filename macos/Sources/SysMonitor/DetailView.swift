@@ -24,8 +24,11 @@ struct DetailView: View {
     }
 
     private var header: some View {
-        Text("系統資源監控")
+        Text(TopAppsText.windowTitle(item: topApps.itemName))
             .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.horizontal, 76) // 左右對稱留白，長名稱不蓋到置頂開關
             .frame(maxWidth: .infinity)
             .overlay(alignment: .trailing) {
                 Toggle("置頂", isOn: $windowState.isPinned)
@@ -40,7 +43,7 @@ struct DetailView: View {
     /// 點了某一列就以前 10 名清單蓋住列表。
     @ViewBuilder private var content: some View {
         if let category = topApps.category {
-            TopAppsView(category: category, engine: topApps)
+            TopAppsView(category: category, engine: topApps, snapshot: engine.detailSnapshot)
         } else {
             list
         }
@@ -51,14 +54,10 @@ struct DetailView: View {
             let rows = DetailRows.build(from: snapshot)
             GeometryReader { proxy in
                 ScrollView {
-                    let count = columnCount(width: proxy.size.width)
-                    // 各核心區塊插在含 CPU 的第一列格線之後
-                    VStack(spacing: 0) {
-                        grid(Array(rows.prefix(count)), columnCount: count)
-                        if !snapshot.cpu.cores.isEmpty {
-                            CoreUsageView(groups: CoreGroups.build(snapshot.cpu.cores))
+                    LazyVGrid(columns: columns(width: proxy.size.width), spacing: 0) {
+                        ForEach(rows) { row in
+                            rowButton(row)
                         }
-                        grid(Array(rows.dropFirst(count)), columnCount: count)
                     }
                 }
             }
@@ -71,7 +70,7 @@ struct DetailView: View {
     @ViewBuilder private func rowButton(_ row: DetailRow) -> some View {
         if let category = TopCategory(rowID: row.id) {
             Button {
-                topApps.open(category)
+                topApps.open(category, itemName: row.title)
             } label: {
                 MetricRowView(row: row)
                     .frame(height: Self.rowHeight)
@@ -87,17 +86,9 @@ struct DetailView: View {
         }
     }
 
-    private func columnCount(width: CGFloat) -> Int {
-        GridLayout.columnCount(width: Double(width))
-    }
-
-    private func grid(_ rows: [DetailRow], columnCount: Int) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columnCount),
-                  spacing: 0) {
-            ForEach(rows) { row in
-                rowButton(row)
-            }
-        }
+    private func columns(width: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 0),
+              count: GridLayout.columnCount(width: Double(width)))
     }
 
     private var footer: some View {

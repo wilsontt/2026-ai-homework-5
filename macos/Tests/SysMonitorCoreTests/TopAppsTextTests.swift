@@ -20,3 +20,15 @@ import Testing
     #expect(TopAppsText.value(.infinity, unit: "bytes") == "無法讀取")
     #expect(TopAppsText.value(.nan, unit: "%") == "無法讀取")
 }
+
+@Test func windowTitleNamesOpenedItem() {
+    #expect(TopAppsText.windowTitle(item: nil) == "系統資源監控")
+    #expect(TopAppsText.windowTitle(item: "MasVidia") == "系統資源監控 · MasVidia")
+}
+
+@Test func gpuSummaryStatesNoPerCoreData() {
+    let full = GPUInfo(name: "Apple M4 Max", usagePercent: 12.4, coreCount: 40)
+    #expect(TopAppsText.gpuSummary(full) == "整體 12% · 40 核心")
+    #expect(TopAppsText.gpuSummary(.unavailable) == "整體 無法讀取")
+    #expect(TopAppsText.gpuPerCoreNote == "系統不提供 GPU 逐核使用量")
+}

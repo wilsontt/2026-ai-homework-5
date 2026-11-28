@@ -5,6 +5,8 @@ import SysMonitorCore
 struct TopAppsView: View {
     let category: TopCategory
     @ObservedObject var engine: TopAppsEngine
+    /// 主面板的最新樣本，用於清單上方的 CPU／GPU 區塊
+    let snapshot: Snapshot?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,30 +39,63 @@ struct TopAppsView: View {
         .padding(.vertical, 8)
     }
 
-    @ViewBuilder private var content: some View {
-        if let result = engine.result {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if result.apps.isEmpty {
-                        Text("目前沒有活動")
-                            .foregroundColor(.secondary)
-                    }
-                    ForEach(Array(result.apps.enumerated()), id: \.offset) { index, app in
-                        TopAppRow(rank: index + 1, app: app)
-                    }
-                    if let note = result.note {
-                        Text(note)
-                            .font(.system(size: 10))
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
+    /// 上方區塊不必等排行取樣完成，一起放在捲動區內。
+    private var content: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                summary
+                ranking
+                    .padding(12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
+        if let snapshot {
+            switch category {
+            case .cpu where !snapshot.cpu.cores.isEmpty:
+                CoreUsageView(groups: CoreGroups.build(snapshot.cpu.cores))
+                Divider()
+            case .gpu:
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(TopAppsText.gpuSummary(snapshot.gpu))
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    Text(TopAppsText.gpuPerCoreNote)
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                Divider()
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    @ViewBuilder private var ranking: some View {
+        if let result = engine.result {
+            VStack(alignment: .leading, spacing: 8) {
+                if result.apps.isEmpty {
+                    Text("目前沒有活動")
+                        .foregroundColor(.secondary)
+                }
+                ForEach(Array(result.apps.enumerated()), id: \.offset) { index, app in
+                    TopAppRow(rank: index + 1, app: app)
+                }
+                if let note = result.note {
+                    Text(note)
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(engine.failed ? DetailRows.unavailableText : "讀取中…")
                 .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity)
         }
     }
 }

@@ -9,6 +9,8 @@ final class TopAppsEngine: ObservableObject {
 
     /// 目前開啟的類別；nil 表示清單未開啟
     @Published private(set) var category: TopCategory?
+    /// 所點明細列的名稱（磁碟區為各自名稱）
+    @Published private(set) var itemName: String?
     @Published private(set) var result: TopAppsResult?
     /// 該取得結果卻拿不到
     @Published private(set) var failed = false
@@ -18,9 +20,10 @@ final class TopAppsEngine: ObservableObject {
     /// 開關清單時遞增；舊清單晚到的結果直接丟棄
     private var generation = 0
 
-    func open(_ category: TopCategory) {
+    func open(_ category: TopCategory, itemName: String) {
         generation += 1
         self.category = category
+        self.itemName = itemName
         result = nil
         failed = false
         queue.async { [sampler] in sampler.reset() }
@@ -30,6 +33,7 @@ final class TopAppsEngine: ObservableObject {
     func close() {
         generation += 1
         category = nil
+        itemName = nil
         result = nil
         failed = false
     }
