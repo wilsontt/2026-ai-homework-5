@@ -56,4 +56,50 @@ public class DetailRowsTests
         Assert.Equal(new[] { "無法讀取", "總量 無法讀取" }, Row(s, "ram").Details);
         Assert.Empty(Row(s, "battery").Details);
     }
+
+    [Fact]
+    public void NoBatteryShowsNoBatteryText()
+    {
+        var s = Make(false) with { Battery = new BatteryInfo(false, null, null, null, null, null) };
+        Assert.Equal("此裝置無電池", Row(s, "battery").Value);
+        Assert.Empty(Row(s, "battery").Details);
+    }
+
+    [Fact]
+    public void BatteryRowMatchesMacRules()
+    {
+        var s = Make(true) with { Battery = new BatteryInfo(true, 80, 85, 7, "automatic", "acCharging") };
+        var row = Row(s, "battery");
+        Assert.Equal("80%", row.Value);
+        Assert.Equal(Hourglass.LitCount(20), row.LitCount);
+        Assert.Equal(new[] { "健康度 85%", "循環 7 次", "平衡 · 充電中" }, row.Details);
+        var unknown = Row(s with { Battery = new BatteryInfo(true, null, null, null, null, null) }, "battery");
+        Assert.Equal("無法讀取", unknown.Value);
+        Assert.Equal(new[] { "健康度 無法讀取", "循環 無法讀取", "模式無法讀取 · 供電無法讀取" }, unknown.Details);
+    }
+
+    [Fact]
+    public void ThermalRowIsEstimate()
+    {
+        var s = Make(true) with { Thermal = new ThermalInfo(65, null, null, null, null) };
+        var row = Row(s, "thermal");
+        Assert.True(row.IsEstimate);
+        Assert.Equal("65°C", row.Value);
+        Assert.Equal(Hourglass.LitCount(50), row.LitCount);
+        Assert.Equal(new[] { "系統熱區 65°C", "GPU -- · 硬碟 --", "風扇 無法讀取" }, row.Details);
+    }
+
+    [Fact]
+    public void ServerWithoutSensorsShowsUnreadable()
+    {
+        var s = Make(true) with
+        {
+            Battery = new BatteryInfo(false, null, null, null, null, null),
+            Thermal = Sensors.Thermal(null),
+        };
+        var row = Row(s, "thermal");
+        Assert.False(row.IsEstimate);
+        Assert.Equal("無法讀取", row.Value);
+        Assert.Equal(new[] { "系統熱區 無法讀取", "GPU -- · 硬碟 --", "風扇 無法讀取" }, row.Details);
+    }
 }

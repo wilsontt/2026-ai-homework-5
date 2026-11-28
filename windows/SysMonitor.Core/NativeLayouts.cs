@@ -11,6 +11,8 @@ public static class NativeLayouts
     /// <summary>MIB_IF_ROW2</summary>
     public const int InterfaceRowSize = 1352;
     private const int CpuSetMinimumSize = 19;
+    private const int PowerStatusSize = 12;
+    private const int BatteryInformationSize = 36;
 
     public static IReadOnlyList<CpuTimes> ProcessorTimes(ReadOnlySpan<byte> buffer)
     {
@@ -48,6 +50,31 @@ public static class NativeLayouts
         return cores.OrderBy(c => c.Group).ThenBy(c => c.Index)
             .Select(c => !mixed ? null : c.Efficiency == highest ? "performance" : "efficiency")
             .ToList();
+    }
+
+    /// <summary>解析 SYSTEM_POWER_STATUS；255 代表未知。</summary>
+    public static PowerStatus? PowerStatus(ReadOnlySpan<byte> bytes)
+    {
+        const byte unknown = 255, charging = 8, noBattery = 128;
+        if (bytes.Length < PowerStatusSize) return null;
+        byte ac = bytes[0], flag = bytes[1], percent = bytes[2];
+        bool? known = flag == unknown ? null : true;
+        return new PowerStatus(
+            known is null ? null : (flag & noBattery) == 0,
+            percent <= 100 ? percent : null,
+            ac switch { 0 => false, 1 => true, _ => null },
+            known is null ? null : (flag & charging) != 0);
+    }
+
+    /// <summary>解析 BATTERY_INFORMATION；UPS 等非系統電池回傳 null。</summary>
+    public static BatteryCapacity? BatteryInformation(ReadOnlySpan<byte> bytes)
+    {
+        const uint systemBattery = 0x80000000;
+        if (bytes.Length < BatteryInformationSize
+            || (BinaryPrimitives.ReadUInt32LittleEndian(bytes) & systemBattery) == 0) return null;
+        return new BatteryCapacity(BinaryPrimitives.ReadUInt32LittleEndian(bytes[12..]),
+                                   BinaryPrimitives.ReadUInt32LittleEndian(bytes[16..]),
+                                   BinaryPrimitives.ReadUInt32LittleEndian(bytes[32..]));
     }
 
     /// <summary>解析 MIB_IF_ROW2 陣列。</summary>

@@ -8,6 +8,7 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
     /// <summary>網路前次樣本超過此時間即作廢，避免顯示長區間平均值。</summary>
     private const double StaleSampleAge = 10;
     private const double VolumeCacheAge = 5;
+    private const double SensorCacheAge = 5;
 
     private (IReadOnlyList<CpuTimes> Times, DateTimeOffset Time)? _previousCpu;
     private (double Usage, double User, double System)? _lastCpu;
@@ -18,6 +19,8 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
     private (IReadOnlyList<VolumeInfo> Value, DateTimeOffset Time)? _volumes;
     private ulong _totalMemory;
     private (double? Value, DateTimeOffset Time)? _gpu;
+    private string? _gpuName;
+    private (BatteryInfo Battery, ThermalInfo Thermal, DateTimeOffset Time)? _sensors;
 
     public Snapshot Sample(SamplingScope scope, double scaleMbps)
     {
@@ -27,21 +30,23 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
         var memory = full && source.Memory() is { } status ? Calculations.Memory(status) : null;
         if (memory is { TotalBytes: > 0 }) _totalMemory = memory.TotalBytes;
         var rate = full ? SampleNetwork(time) : null;
+        // 顯示卡名稱不會常變，讀到後就沿用
+        if (full) _gpuName ??= source.GpuName();
+        var sensors = full ? SampleSensors(time) : (BatteryInfo.Unavailable, ThermalInfo.Unavailable);
 
         return new Snapshot(
             time,
             new CpuInfo(_lastCpu?.Usage, _lastCpu?.User, _lastCpu?.System,
                         _previousCpu?.Times.Count ?? Environment.ProcessorCount, full ? Cores() : []),
-            // 顯示卡名稱與電池、溫度在 4b 實作
-            full ? new GpuInfo(null, SampleGpu(time)) : GpuInfo.Unavailable,
+            full ? new GpuInfo(_gpuName, SampleGpu(time)) : GpuInfo.Unavailable,
             memory ?? new MemoryInfo(null, null, _totalMemory),
             full ? SampleVolumes(time) : [],
             new NetworkInfo(
                 rate?.InterfaceName, rate?.Down, rate?.Up,
                 rate is { } r ? Calculations.BandwidthPercent(r.Down + r.Up, scaleMbps) : null,
                 scaleMbps),
-            BatteryInfo.Unavailable,
-            ThermalInfo.Unavailable);
+            sensors.Item1,
+            sensors.Item2);
     }
 
     private void SampleCpu(DateTimeOffset time)
@@ -103,6 +108,16 @@ public sealed class Sampler(IMetricsSource source, Func<DateTimeOffset> now)
         if (gap > StaleSampleAge) value = null;
         _gpu = (value, time);
         return value;
+    }
+
+    private (BatteryInfo, ThermalInfo) SampleSensors(DateTimeOffset time)
+    {
+        if (_sensors is { } cache && (time - cache.Time).TotalSeconds is >= 0 and < SensorCacheAge)
+            return (cache.Battery, cache.Thermal);
+        var battery = Sensors.Battery(source.PowerStatus(), source.Batteries(), source.PowerScheme());
+        var thermal = Sensors.Thermal(source.ThermalZonesKelvin());
+        _sensors = (battery, thermal, time);
+        return (battery, thermal);
     }
 
     private IReadOnlyList<VolumeInfo> SampleVolumes(DateTimeOffset time)

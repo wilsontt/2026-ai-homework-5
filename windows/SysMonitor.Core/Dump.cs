@@ -29,4 +29,9 @@ public sealed class UnsupportedMetricsSource : IMetricsSource
     public IReadOnlyList<InterfaceCounter>? Interfaces() => null;
     public IReadOnlyList<RawVolume> Volumes() => [];
     public double? GpuUsage() => null;
+    public string? GpuName() => null;
+    public PowerStatus? PowerStatus() => null;
+    public IReadOnlyList<BatteryCapacity> Batteries() => [];
+    public Guid? PowerScheme() => null;
+    public IReadOnlyList<double>? ThermalZonesKelvin() => null;
 }

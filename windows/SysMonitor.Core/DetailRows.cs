@@ -15,9 +15,8 @@ public static class DetailRows
         Cpu(s.Cpu), Gpu(s.Gpu), Memory(s.Memory),
         .. s.Volumes.Select(Volume),
         Network(s.Network),
-        // 電池、溫度的內容在 4b 實作
-        Row("battery", "電池", null, UnavailableText, []),
-        Row("thermal", "溫度與風扇", null, UnavailableText, []),
+        Battery(s.Battery),
+        Thermal(s.Thermal),
     ];
 
     private static DetailRow Row(string id, string title, double? percent, string value,
@@ -51,6 +50,38 @@ public static class DetailRows
             $"可用 {Storage(info.FreeBytes)}",
             $"總量 {Storage(info.TotalBytes)}",
         ]);
+
+    /// <summary>色條代表已消耗電量，電量越低越紅；大字仍顯示剩餘電量。</summary>
+    private static DetailRow Battery(BatteryInfo info)
+    {
+        if (info.Present is not { } present) return Row("battery", "電池", null, UnavailableText, []);
+        if (!present) return Row("battery", "電池", null, "此裝置無電池", []);
+        var mode = info.PowerMode switch { "automatic" => "平衡", "low" => "省電", "high" => "高效能", _ => null };
+        var source = info.PowerSource switch
+        {
+            "battery" => "使用電池", "ac" => "電源供應器", "acCharging" => "充電中", _ => null,
+        };
+        return Row("battery", "電池", 100 - info.ChargePercent, Percent(info.ChargePercent),
+        [
+            $"健康度 {Percent(info.HealthPercent)}",
+            info.CycleCount is { } cycles ? $"循環 {cycles} 次" : $"循環 {UnavailableText}",
+            $"{mode ?? "模式" + UnavailableText} · {source ?? "供電" + UnavailableText}",
+        ]);
+    }
+
+    /// <summary>主機板熱區溫度（推估）；色條 30°C 為 0、100°C 為 100。</summary>
+    private static DetailRow Thermal(ThermalInfo info)
+    {
+        var text = info.CpuCelsius is { } c
+            ? Invariant($"{Math.Round(c, MidpointRounding.AwayFromZero):F0}°C") : null;
+        var percent = info.CpuCelsius is { } t ? Math.Clamp((t - 30) / 70 * 100, 0, 100) : (double?)null;
+        return Row("thermal", "溫度與風扇", percent, text ?? UnavailableText,
+        [
+            $"系統熱區 {text ?? UnavailableText}",
+            "GPU -- · 硬碟 --",
+            $"風扇 {UnavailableText}",
+        ]) with { IsEstimate = text is not null };
+    }
 
     private static DetailRow Network(NetworkInfo info)
     {

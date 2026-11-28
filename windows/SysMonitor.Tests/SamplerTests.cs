@@ -15,6 +15,15 @@ public class SamplerTests
         public int MemoryCalls, NetworkCalls, VolumeCalls, KindCalls, GpuCalls;
         public double? Gpu;
         public double? GpuUsage() { GpuCalls++; return Gpu; }
+        public int NameCalls, SensorCalls;
+        public string? Name;
+        public PowerStatus? Power;
+        public List<double>? Zones;
+        public string? GpuName() { NameCalls++; return Name; }
+        public PowerStatus? PowerStatus() { SensorCalls++; return Power; }
+        public IReadOnlyList<BatteryCapacity> Batteries() { SensorCalls++; return []; }
+        public Guid? PowerScheme() { SensorCalls++; return null; }
+        public IReadOnlyList<double>? ThermalZonesKelvin() { SensorCalls++; return Zones; }
 
         public static RawVolume Volume(string root, bool system = false) =>
             new(root, root, VolumeKind.Fixed, true, 100, 40, system);
@@ -55,6 +64,37 @@ public class SamplerTests
         Assert.Equal(50ul, s.Memory.UsedBytes);
         Assert.Equal(new[] { @"C:\", @"D:\", @"E:\" }, s.Volumes.Select(v => v.MountPath));
         Assert.Equal(new CoreInfo(null, "performance"), Assert.Single(s.Cpu.Cores));
+    }
+
+    [Fact]
+    public void IconOnlyScopeSkipsSensors()
+    {
+        var (sampler, source, _) = Make();
+        var s = sampler.Sample(SamplingScope.IconOnly, 100);
+        Assert.Equal(0, source.SensorCalls + source.NameCalls);
+        Assert.Equal(BatteryInfo.Unavailable, s.Battery);
+        Assert.Equal(ThermalInfo.Unavailable, s.Thermal);
+    }
+
+    [Fact]
+    public void SensorsAreCachedForFiveSeconds()
+    {
+        var (sampler, source, clock) = Make();
+        source.Name = "Card";
+        source.Power = new(true, 80, true, false);
+        source.Zones = [318.15];
+        var first = Full(sampler);
+        Assert.Equal("Card", first.Gpu.Name);
+        Assert.Equal(80, first.Battery.ChargePercent);
+        Assert.Equal(45, first.Thermal.CpuCelsius!.Value, 6);
+        var calls = source.SensorCalls;
+        clock.Add(4);
+        Full(sampler);
+        Assert.Equal(calls, source.SensorCalls);
+        clock.Add(1);
+        Full(sampler);
+        Assert.Equal(calls * 2, source.SensorCalls);
+        Assert.Equal(1, source.NameCalls);
     }
 
     [Fact]
