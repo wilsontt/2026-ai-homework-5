@@ -14,9 +14,57 @@ public enum DetailRows {
     public static let unavailableText = "無法讀取"
 
     public static func build(from snapshot: Snapshot) -> [DetailRow] {
-        [cpu(snapshot.cpu), memory(snapshot.memory)]
+        [cpu(snapshot.cpu), gpu(snapshot.gpu), memory(snapshot.memory)]
             + snapshot.volumes.map(volume)
-            + [network(snapshot.network)]
+            + [network(snapshot.network), battery(snapshot.battery), thermal(snapshot.thermal)]
+    }
+
+    private static func gpu(_ info: GPUInfo) -> DetailRow {
+        DetailRow(id: "gpu", title: "GPU", percent: info.usagePercent,
+                  value: percentText(info.usagePercent),
+                  details: [info.name ?? unavailableText])
+    }
+
+    /// 色條代表已消耗電量，電量越低越紅；大字仍顯示剩餘電量。
+    private static func battery(_ info: BatteryInfo) -> DetailRow {
+        func row(_ percent: Double?, _ value: String, _ details: [String]) -> DetailRow {
+            DetailRow(id: "battery", title: "電池", percent: percent, value: value, details: details)
+        }
+        guard let present = info.present else { return row(nil, unavailableText, []) }
+        guard present else { return row(nil, "此裝置無電池", []) }
+        let mode = ["automatic": "自動", "low": "低耗電", "high": "高耗電"][info.powerMode ?? ""]
+        let source = ["battery": "使用電池", "ac": "電源供應器", "acCharging": "充電中"][info.powerSource ?? ""]
+        return row(info.chargePercent.map { 100 - $0 }, percentText(info.chargePercent), [
+            "健康度 \(percentText(info.healthPercent))",
+            info.cycleCount.map { "循環 \($0) 次" } ?? "循環 \(unavailableText)",
+            "\(mode ?? "模式\(unavailableText)") · \(source ?? "供電\(unavailableText)")",
+        ])
+    }
+
+    /// 大字與色條取三個溫度中最高者；30°C 為 0、100°C 為 100。
+    private static func thermal(_ info: ThermalInfo) -> DetailRow {
+        let highest = [info.cpuCelsius, info.gpuCelsius, info.diskCelsius].compactMap { $0 }.max()
+        func short(_ celsius: Double?) -> String { celsius.map(temperatureText) ?? "--" }
+        let fan: String
+        if info.hasFan == false {
+            fan = "無風扇"
+        } else if let fans = info.fans, !fans.isEmpty {
+            fan = "風扇 " + fans.map { String(format: "%.0f", $0.rpm) }.joined(separator: "／") + " RPM"
+        } else {
+            fan = "風扇 \(unavailableText)"
+        }
+        return DetailRow(id: "thermal", title: "溫度與風扇",
+                         percent: highest.map { min(100, max(0, ($0 - 30) / 70 * 100)) },
+                         value: highest.map(temperatureText) ?? unavailableText,
+                         details: [
+                             "CPU \(info.cpuCelsius.map(temperatureText) ?? unavailableText)",
+                             "GPU \(short(info.gpuCelsius)) · 硬碟 \(short(info.diskCelsius))",
+                             fan,
+                         ])
+    }
+
+    private static func temperatureText(_ celsius: Double) -> String {
+        String(format: "%.0f°C", celsius)
     }
 
     private static func cpu(_ info: CPUInfo) -> DetailRow {

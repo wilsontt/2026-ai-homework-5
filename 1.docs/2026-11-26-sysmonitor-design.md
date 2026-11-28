@@ -152,7 +152,7 @@ topApps
 | 網路 | `sysctl` `NET_RT_IFLIST2`（64 位元計數器），實體介面 |
 | GPU | IOKit `IOAccelerator` 的 `PerformanceStatistics` |
 | 電池、電力模式 | IOKit `AppleSmartBattery`、`ProcessInfo`、`pmset` |
-| 溫度、風扇 | `IOHIDEventSystemClient`、`AppleSMC`（非公開介面，讀不到即 `null`） |
+| 溫度、風扇 | `AppleSMC`（非公開介面，讀不到即 `null`；2026-11-28 修訂，不使用 `IOHIDEventSystemClient`） |
 | 排行榜 | `libproc`（`proc_pid_rusage`）、`nettop` |
 
 非公開介面可能隨 macOS 版本失效，因此集中在單一檔案並各自容錯。

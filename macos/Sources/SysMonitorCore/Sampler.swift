@@ -16,6 +16,9 @@ public final class Sampler {
     /// 網路前次樣本超過此時間即作廢，避免顯示長區間平均值
     private static let staleNetworkAge: TimeInterval = 10
     private static let volumeCacheAge: TimeInterval = 5
+    private static let sensorCacheAge: TimeInterval = 5
+    /// 查電力模式要啟動外部程式，間隔拉長
+    private static let powerModeCacheAge: TimeInterval = 30
 
     private let source: MetricsSource
     private let now: () -> Date
@@ -23,7 +26,10 @@ public final class Sampler {
     private var lastCPUUsage: CPUUsage?
     private var previousNetwork: (counters: [InterfaceCounter], time: Date)?
     private var lastNetworkRate: NetworkRate?
-    private var volumeCache: (volumes: [VolumeInfo], time: Date)?
+    private var volumeCache: (value: [VolumeInfo], time: Date)?
+    private var batteryCache: (value: BatteryInfo, time: Date)?
+    private var thermalCache: (value: ThermalInfo, time: Date)?
+    private var powerModeCache: (value: String?, time: Date)?
 
     public init(source: MetricsSource, now: @escaping () -> Date = Date.init) {
         self.source = source
@@ -43,7 +49,7 @@ public final class Sampler {
             timestamp: time,
             cpu: CPUInfo(usagePercent: cpu?.usage, userPercent: cpu?.user, systemPercent: cpu?.system,
                          coreCount: ProcessInfo.processInfo.processorCount),
-            gpu: .unavailable,
+            gpu: full ? Calculations.gpu(source.gpus()) : .unavailable,
             memory: memory,
             volumes: full ? sampleVolumes(at: time) : [],
             network: NetworkInfo(
@@ -52,8 +58,8 @@ public final class Sampler {
                 uploadBytesPerSec: rate?.up,
                 usagePercent: rate.map { Calculations.bandwidthPercent(bytesPerSec: $0.down + $0.up, scaleMbps: scaleMbps) },
                 scaleMbps: scaleMbps),
-            battery: .unavailable,
-            thermal: .unavailable)
+            battery: full ? sampleBattery(at: time) : .unavailable,
+            thermal: full ? sampleThermal(at: time) : .unavailable)
     }
 
     private func sampleCPU(at time: Date) -> CPUUsage? {
@@ -91,18 +97,42 @@ public final class Sampler {
     }
 
     private func sampleVolumes(at time: Date) -> [VolumeInfo] {
-        if let cache = volumeCache {
-            let age = time.timeIntervalSince(cache.time)
-            if age >= 0, age < Self.volumeCacheAge { return cache.volumes }
+        cached(&volumeCache, age: Self.volumeCacheAge, at: time) {
+            source.volumes()
+                .compactMap(Calculations.volume)
+                // 根磁碟區排第一，其餘依掛載路徑，順序固定避免列表跳動
+                .sorted { a, b in
+                    if a.mountPath == "/" || b.mountPath == "/" { return a.mountPath == "/" && b.mountPath != "/" }
+                    return a.mountPath < b.mountPath
+                }
         }
-        let volumes = source.volumes()
-            .compactMap(Calculations.volume)
-            // 根磁碟區排第一，其餘依掛載路徑，順序固定避免列表跳動
-            .sorted { a, b in
-                if a.mountPath == "/" || b.mountPath == "/" { return a.mountPath == "/" && b.mountPath != "/" }
-                return a.mountPath < b.mountPath
+    }
+
+    private func sampleBattery(at time: Date) -> BatteryInfo {
+        cached(&batteryCache, age: Self.sensorCacheAge, at: time) {
+            let mode = cached(&powerModeCache, age: Self.powerModeCacheAge, at: time) {
+                Calculations.powerMode(pmsetOutput: source.pmsetOutput(),
+                                       lowPowerEnabled: source.lowPowerModeEnabled())
             }
-        volumeCache = (volumes, time)
-        return volumes
+            return Calculations.battery(source.battery(), powerMode: mode)
+        }
+    }
+
+    private func sampleThermal(at time: Date) -> ThermalInfo {
+        cached(&thermalCache, age: Self.sensorCacheAge, at: time) {
+            Calculations.thermal(source.thermal())
+        }
+    }
+
+    /// 快取未過期就沿用；時鐘倒退視為過期。
+    private func cached<Value>(_ cache: inout (value: Value, time: Date)?, age: TimeInterval, at time: Date,
+                               read: () -> Value) -> Value {
+        if let cache {
+            let elapsed = time.timeIntervalSince(cache.time)
+            if elapsed >= 0, elapsed < age { return cache.value }
+        }
+        let value = read()
+        cache = (value, time)
+        return value
     }
 }

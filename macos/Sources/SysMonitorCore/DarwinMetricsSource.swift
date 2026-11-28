@@ -5,6 +5,8 @@ import Foundation
 public struct DarwinMetricsSource: MetricsSource {
     /// mach_host_self() 每次呼叫都會增加 port 參照數，只取一次
     private let host = mach_host_self()
+    /// 開啟失敗時為 nil，溫度與風扇顯示無法讀取
+    let smc = SMCReader()
 
     public init() {}
 

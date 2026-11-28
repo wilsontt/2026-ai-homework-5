@@ -10,6 +10,20 @@ private final class FakeSource: MetricsSource {
     private(set) var volumeCalls = 0
     private(set) var networkCalls = 0
     private(set) var memoryCalls = 0
+    var rawGPUs = [RawGPU(name: "GPU0", utilization: 25)]
+    var rawBattery: RawBattery? = .absent
+    var rawThermal: RawThermal? = RawThermal(temperatures: ["Tp01": 50], fanCount: 0, fanRPMs: [])
+    var pmset: String? = " powermode 0"
+    private(set) var gpuCalls = 0
+    private(set) var batteryCalls = 0
+    private(set) var thermalCalls = 0
+    private(set) var pmsetCalls = 0
+
+    func gpus() -> [RawGPU] { gpuCalls += 1; return rawGPUs }
+    func battery() -> RawBattery? { batteryCalls += 1; return rawBattery }
+    func thermal() -> RawThermal? { thermalCalls += 1; return rawThermal }
+    func pmsetOutput() -> String? { pmsetCalls += 1; return pmset }
+    func lowPowerModeEnabled() -> Bool { false }
 
     static func volume(_ path: String) -> RawVolume {
         .init(name: path, mountPath: path, isLocal: true, totalBytes: 100,
@@ -83,6 +97,40 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
     #expect(source.memoryCalls == 0)
     #expect(s.volumes.isEmpty)
     #expect(s.memory.usedBytes == nil)
+    #expect(source.gpuCalls + source.batteryCalls + source.thermalCalls + source.pmsetCalls == 0)
+    #expect(s.gpu == .unavailable)
+    #expect(s.battery == .unavailable)
+    #expect(s.thermal == .unavailable)
+}
+
+@Test func sensorsAreSampled() {
+    let (sampler, _, _) = makeSampler()
+    let s = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(s.gpu.usagePercent == 25)
+    #expect(s.battery.present == false)
+    #expect(s.thermal.cpuCelsius == 50)
+}
+
+@Test func slowSensorsAreCached() {
+    let (sampler, source, clock) = makeSampler()
+    source.rawBattery = .present(BatteryValues(
+        currentCapacity: 50, maxCapacity: 100, nominalCapacity: nil, rawMaxCapacity: nil,
+        designCapacity: nil, cycleCount: nil, externalConnected: nil, isCharging: nil))
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    clock.time += 4.9
+    let cached = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(source.batteryCalls == 1)
+    #expect(source.thermalCalls == 1)
+    #expect(source.gpuCalls == 2)
+    #expect(cached.battery.powerMode == "automatic")
+    clock.time += 0.1
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(source.batteryCalls == 2)
+    #expect(source.thermalCalls == 2)
+    #expect(source.pmsetCalls == 1)
+    clock.time += 25
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(source.pmsetCalls == 2)
 }
 
 @Test func volumesCachedForFiveSeconds() {
@@ -127,8 +175,11 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
     #expect(sampler.sample(scope: .full, scaleMbps: 100).network.interfaceName == nil)
 }
 
-@Test func unimplementedSectionsAreUnavailable() {
-    let (sampler, _, _) = makeSampler()
+@Test func unreadableSensorsAreUnavailable() {
+    let (sampler, source, _) = makeSampler()
+    source.rawGPUs = []
+    source.rawBattery = nil
+    source.rawThermal = nil
     let s = sampler.sample(scope: .full, scaleMbps: 1000)
     #expect(s.gpu == .unavailable)
     #expect(s.battery == .unavailable)

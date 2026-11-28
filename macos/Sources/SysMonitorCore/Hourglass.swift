@@ -16,4 +16,10 @@ public enum Hourglass {
         let level = Int((clamped / 100 * Double(segmentCount)).rounded())
         return min(segmentCount, max(1, level))
     }
+
+    /// 數值文字取色用的階層索引；0% 仍用最低階顏色，nil 代表讀不到。
+    public static func accentIndex(_ percent: Double?) -> Int? {
+        guard let percent, percent.isFinite else { return nil }
+        return max(0, litCount(percent) - 1)
+    }
 }

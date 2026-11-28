@@ -34,8 +34,8 @@ struct HourglassMeter: View {
     }
 
     static func accentColor(for percent: Double?) -> Color {
-        let lit = Hourglass.litCount(percent)
-        return lit == 0 ? .secondary : Color(nsColor: NSColor(hex: Hourglass.litColors[lit - 1]))
+        guard let index = Hourglass.accentIndex(percent) else { return .secondary }
+        return Color(nsColor: NSColor(hex: Hourglass.litColors[index]))
     }
 
     static func statusImage(percent: Double?) -> NSImage {

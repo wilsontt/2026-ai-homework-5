@@ -41,4 +41,10 @@ public protocol MetricsSource {
     func memoryPages() -> MemoryPages?
     func interfaceCounters() -> [InterfaceCounter]?
     func volumes() -> [RawVolume]
+    func gpus() -> [RawGPU]
+    func battery() -> RawBattery?
+    func thermal() -> RawThermal?
+    /// `pmset -g` 的輸出
+    func pmsetOutput() -> String?
+    func lowPowerModeEnabled() -> Bool
 }

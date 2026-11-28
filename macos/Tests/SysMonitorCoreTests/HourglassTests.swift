@@ -31,3 +31,10 @@ private struct Vectors: Decodable {
     #expect(Hourglass.litColors.last == 0xEB4D3D)
     #expect(Hourglass.widthRatios[4] == 0.25)
 }
+
+@Test func accentFollowsLitLevelButKeepsColorAtZero() {
+    // 充滿電時色條為 0，數值仍要有顏色；只有讀不到才回傳 nil
+    #expect(Hourglass.accentIndex(nil) == nil)
+    #expect(Hourglass.accentIndex(0) == 0)
+    #expect(Hourglass.accentIndex(100) == 8)
+}

@@ -22,11 +22,82 @@ private func snapshot(available: Bool, scale: Double = 100) -> Snapshot {
 
 @Test func rowOrder() {
     #expect(DetailRows.build(from: snapshot(available: true)).map(\.id)
-            == ["cpu", "ram", "volume:/", "volume:/Volumes/USB", "network"])
+            == ["cpu", "gpu", "ram", "volume:/", "volume:/Volumes/USB", "network", "battery", "thermal"])
+}
+
+private func row(_ id: String, gpu: GPUInfo = .unavailable, battery: BatteryInfo = .unavailable,
+                 thermal: ThermalInfo = .unavailable) -> DetailRow {
+    var s = snapshot(available: true)
+    (s.gpu, s.battery, s.thermal) = (gpu, battery, thermal)
+    return DetailRows.build(from: s).first { $0.id == id }!
+}
+
+@Test func gpuRow() {
+    let gpu = row("gpu", gpu: GPUInfo(name: "Apple M4 Max", usagePercent: 12.4))
+    #expect(gpu.value == "12%")
+    #expect(gpu.details == ["Apple M4 Max"])
+    #expect(row("gpu").value == "無法讀取")
+    #expect(row("gpu").details == ["無法讀取"])
+}
+
+@Test func batteryRowShowsConsumedBar() {
+    let battery = row("battery", battery: BatteryInfo(
+        present: true, chargePercent: 83, healthPercent: 99.6, cycleCount: 60,
+        powerMode: "automatic", powerSource: "ac"))
+    #expect(battery.title == "電池")
+    #expect(battery.percent == 17)
+    #expect(battery.value == "83%")
+    #expect(battery.details == ["健康度 100%", "循環 60 次", "自動 · 電源供應器"])
+    for (mode, source, text) in [("low", "battery", "低耗電 · 使用電池"), ("high", "acCharging", "高耗電 · 充電中")] {
+        let info = BatteryInfo(present: true, chargePercent: 1, healthPercent: 1, cycleCount: 1,
+                               powerMode: mode, powerSource: source)
+        #expect(row("battery", battery: info).details[2] == text)
+    }
+}
+
+@Test func batteryRowUnreadableAndAbsent() {
+    let partial = row("battery", battery: BatteryInfo(
+        present: true, chargePercent: nil, healthPercent: nil, cycleCount: nil, powerMode: nil, powerSource: nil))
+    #expect(partial.percent == nil)
+    #expect(partial.value == "無法讀取")
+    #expect(partial.details == ["健康度 無法讀取", "循環 無法讀取", "模式無法讀取 · 供電無法讀取"])
+    let absent = row("battery", battery: BatteryInfo(
+        present: false, chargePercent: nil, healthPercent: nil, cycleCount: nil, powerMode: nil, powerSource: nil))
+    #expect(absent.value == "此裝置無電池")
+    #expect(absent.details == [])
+    #expect(row("battery").value == "無法讀取")
+    #expect(row("battery").details == [])
+}
+
+@Test func thermalRow() {
+    let thermal = row("thermal", thermal: ThermalInfo(
+        cpuCelsius: 65.4, gpuCelsius: 47, diskCelsius: 34,
+        fans: [FanInfo(rpm: 1357.4), FanInfo(rpm: 0)], hasFan: true))
+    #expect(thermal.title == "溫度與風扇")
+    #expect(thermal.value == "65°C")
+    #expect(abs((thermal.percent ?? -1) - (65.4 - 30) / 70 * 100) < 1e-9)
+    #expect(thermal.details == ["CPU 65°C", "GPU 47°C · 硬碟 34°C", "風扇 1357／0 RPM"])
+}
+
+@Test func thermalRowLimitsAndMissingValues() {
+    func percent(_ celsius: Double) -> Double? {
+        row("thermal", thermal: ThermalInfo(cpuCelsius: celsius, gpuCelsius: nil, diskCelsius: nil,
+                                            fans: [], hasFan: false)).percent
+    }
+    #expect(percent(20) == 0)
+    #expect(percent(120) == 100)
+    let fanless = row("thermal", thermal: ThermalInfo(
+        cpuCelsius: nil, gpuCelsius: 41, diskCelsius: nil, fans: [], hasFan: false))
+    #expect(fanless.value == "41°C")
+    #expect(fanless.details == ["CPU 無法讀取", "GPU 41°C · 硬碟 --", "無風扇"])
+    let nothing = row("thermal")
+    #expect(nothing.value == "無法讀取")
+    #expect(nothing.percent == nil)
+    #expect(nothing.details == ["CPU 無法讀取", "GPU -- · 硬碟 --", "風扇 無法讀取"])
 }
 
 @Test func rowTexts() {
-    let rows = DetailRows.build(from: snapshot(available: true))
+    let rows = DetailRows.build(from: snapshot(available: true)).filter { $0.id != "gpu" }
     #expect(rows[0].value == "53%")
     #expect(rows[0].percent == 53.4)
     #expect(rows[0].details == ["User 40.0%", "System 13.4%", "8 核心"])
@@ -35,11 +106,11 @@ private func snapshot(available: Bool, scale: Double = 100) -> Snapshot {
     #expect(rows[2].details == ["已用 600.0 GB", "可用 400.0 GB", "總量 1.00 TB"])
     #expect(rows[4].value == "3 KB/s")
     #expect(rows[4].details == ["↓ 2 KB/s", "↑ 1 KB/s", "en0 · 基準 100 Mbps"])
-    #expect(DetailRows.build(from: snapshot(available: true, scale: 1000))[4].details[2] == "en0 · 基準 1 Gbps")
+    #expect(DetailRows.build(from: snapshot(available: true, scale: 1000))[5].details[2] == "en0 · 基準 1 Gbps")
 }
 
 @Test func unavailableRows() {
-    let rows = DetailRows.build(from: snapshot(available: false))
+    let rows = DetailRows.build(from: snapshot(available: false)).filter { $0.id != "gpu" }
     for row in [rows[0], rows[1], rows[4]] {
         #expect(row.percent == nil)
         #expect(row.value == "無法讀取")
