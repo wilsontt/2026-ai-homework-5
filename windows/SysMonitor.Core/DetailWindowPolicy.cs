@@ -18,7 +18,11 @@ public static class DetailWindowPolicy
 {
     /// <summary>96 DPI 下視窗外框的最小尺寸；寬度含邊框與捲軸後仍放得下完整一欄。</summary>
     public static readonly PixelSize MinimumSize = new(380, 360);
-    private const int BaseDpi = 96;
+    /// <summary>96 DPI 下第一次開啟的大小。</summary>
+    public static readonly PixelSize DefaultSize = new(400, 620);
+    private const int TitleBarHeight = 30;
+    /// <summary>標題列至少露出這麼多，使用者才拖得到。</summary>
+    private static readonly PixelSize Reachable = new(80, 14);
 
     /// <summary>看得完整的視窗，點圖示就關閉；未開啟、最小化或被蓋住則叫到前面。</summary>
     public static IconClickAction IconClick(bool exists, bool minimized, bool covered) =>
@@ -36,12 +40,29 @@ public static class DetailWindowPolicy
             other.IsVisible && other.IsTopmost == target.IsTopmost && other.Bounds.Overlaps(target.Bounds));
     }
 
-    /// <summary>小於最小尺寸時回傳應放大成的大小，否則 null。</summary>
-    public static PixelSize? Enlarged(PixelSize current, int dpi)
+    /// <summary>第一次開啟：工作區右下角（靠近通知區域）。</summary>
+    public static PixelRect InitialBounds(PixelRect workArea, PixelSize size)
     {
-        if (dpi <= 0) dpi = BaseDpi;
-        var width = Math.Max(current.Width, MinimumSize.Width * dpi / BaseDpi);
-        var height = Math.Max(current.Height, MinimumSize.Height * dpi / BaseDpi);
-        return width == current.Width && height == current.Height ? null : new PixelSize(width, height);
+        var width = Math.Min(size.Width, workArea.Right - workArea.Left);
+        var height = Math.Min(size.Height, workArea.Bottom - workArea.Top);
+        return new PixelRect(workArea.Right - width, workArea.Bottom - height, workArea.Right, workArea.Bottom);
+    }
+
+    /// <summary>修正儲存的位置：大小夾在最小值與工作區之間；拖不到標題列時移到主螢幕中央。</summary>
+    /// <param name="workAreas">各螢幕工作區，第一個是主螢幕。</param>
+    public static PixelRect RestoredBounds(PixelRect saved, PixelSize minimum, IReadOnlyList<PixelRect> workAreas)
+    {
+        if (workAreas.Count == 0) return saved;
+        var home = workAreas.Cast<PixelRect?>().FirstOrDefault(area =>
+            Math.Min(saved.Right, area!.Value.Right) - Math.Max(saved.Left, area.Value.Left) >= Reachable.Width
+            && Math.Min(saved.Top + TitleBarHeight, area.Value.Bottom) - Math.Max(saved.Top, area.Value.Top)
+               >= Reachable.Height
+            && saved.Top >= area.Value.Top - Reachable.Height);
+        var target = home ?? workAreas[0];
+        var width = Math.Max(minimum.Width, Math.Min(saved.Right - saved.Left, target.Right - target.Left));
+        var height = Math.Max(minimum.Height, Math.Min(saved.Bottom - saved.Top, target.Bottom - target.Top));
+        var left = home is null ? (target.Left + target.Right - width) / 2 : saved.Left;
+        var top = home is null ? (target.Top + target.Bottom - height) / 2 : saved.Top;
+        return new PixelRect(left, top, left + width, top + height);
     }
 }

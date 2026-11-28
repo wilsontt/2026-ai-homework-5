@@ -84,40 +84,54 @@ public class ShellPolicyTests
     [Fact]
     public void MissingWindowCountsAsCovered() => Assert.True(DetailWindowPolicy.IsCovered(1, []));
 
+    private static readonly PixelRect Primary = new(0, 0, 1920, 1040);
+    private static readonly PixelSize Minimum = new(380, 360);
+
     [Fact]
-    public void MinimumSizeEnlargesOnlyWhenSmaller()
+    public void InitialBoundsSitAtBottomRight()
     {
-        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(380, 360), 96));
-        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(900, 700), 96));
-        Assert.Equal(new PixelSize(380, 700), DetailWindowPolicy.Enlarged(new PixelSize(320, 700), 96));
-        Assert.Equal(new PixelSize(570, 540), DetailWindowPolicy.Enlarged(new PixelSize(400, 400), 144)); // 150%
-        Assert.Null(DetailWindowPolicy.Enlarged(new PixelSize(380, 360), 0)); // DPI 讀不到視為 96
+        Assert.Equal(new PixelRect(1520, 420, 1920, 1040),
+                     DetailWindowPolicy.InitialBounds(Primary, new PixelSize(400, 620)));
+        // 工作區比視窗小時縮到工作區內
+        Assert.Equal(new PixelRect(0, 0, 300, 500),
+                     DetailWindowPolicy.InitialBounds(new PixelRect(0, 0, 300, 500), new PixelSize(400, 620)));
     }
 
     [Fact]
-    public void FindsEdgeInEitherProgramFiles()
+    public void ReachableBoundsAreKept()
     {
-        string[] roots = [@"C:\Program Files (x86)", "", @"C:\Program Files"];
-        var expected = Path.Combine(@"C:\Program Files", "Microsoft", "Edge", "Application", "msedge.exe");
-        Assert.Equal(expected, EdgeLocator.Find(roots, path => path == expected));
+        var second = new PixelRect(1920, 0, 3840, 1040);
+        var saved = new PixelRect(2000, 100, 2900, 700);
+        Assert.Equal(saved, DetailWindowPolicy.RestoredBounds(saved, Minimum, [Primary, second]));
+    }
+
+    [Theory]
+    [InlineData(3000, 100)]   // 右側螢幕已拔除
+    [InlineData(100, -500)]   // 標題列在畫面上方
+    [InlineData(100, 1035)]   // 標題列只露出一點
+    public void OffScreenBoundsMoveToPrimary(int x, int y)
+    {
+        var moved = DetailWindowPolicy.RestoredBounds(new PixelRect(x, y, x + 500, y + 600), Minimum, [Primary]);
+        Assert.Equal(new PixelRect(710, 220, 1210, 820), moved);
     }
 
     [Fact]
-    public void MissingEdgeShowsInstallPrompt()
+    public void RestoredSizeIsClamped()
     {
-        Assert.Null(EdgeLocator.Find([@"C:\Program Files", ""], _ => false));
-        Assert.Contains("Microsoft Edge", EdgeLocator.MissingMessage);
+        Assert.Equal(new PixelRect(100, 100, 480, 460),
+                     DetailWindowPolicy.RestoredBounds(new PixelRect(100, 100, 200, 150), Minimum, [Primary]));
+        Assert.Equal(new PixelRect(0, 0, 1920, 1040),
+                     DetailWindowPolicy.RestoredBounds(new PixelRect(0, 0, 5000, 5000), Minimum, [Primary]));
+        var saved = new PixelRect(5000, 0, 5500, 600);
+        Assert.Equal(saved, DetailWindowPolicy.RestoredBounds(saved, Minimum, []));
     }
 
     [Fact]
-    public void EdgeArgumentsIsolateProfileAndCarryTokenInFragment()
+    public void MinimumSizeScalesWithDpi()
     {
-        var arguments = EdgeLocator.Arguments(5288, "ABC", @"C:\Users\a b\edge", new PixelSize(360, 620));
-        Assert.Equal(
-        [
-            "--app=http://127.0.0.1:5288/#ABC", @"--user-data-dir=C:\Users\a b\edge", "--no-first-run",
-            "--no-default-browser-check", "--window-size=360,620",
-        ], arguments);
+        Assert.Equal(new PixelSize(380, 360), DetailLayout.Scale(DetailWindowPolicy.MinimumSize, 96));
+        Assert.Equal(new PixelSize(570, 540), DetailLayout.Scale(DetailWindowPolicy.MinimumSize, 144));
+        Assert.Equal(new PixelSize(380, 360), DetailLayout.Scale(DetailWindowPolicy.MinimumSize, 0));
     }
 }
 

@@ -62,3 +62,32 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal((TimeSpan.FromSeconds(1), SamplingScope.Full), SamplingPolicy.Plan(true, 99));
     }
 }
+
+public sealed class WindowBoundsTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("sysmonitor").FullName;
+    private string FilePath => Path.Combine(_folder, "settings.json");
+    public void Dispose() => Directory.Delete(_folder, true);
+
+    [Fact]
+    public void BoundsPersist()
+    {
+        Assert.Null(new SettingsStore(FilePath).WindowBounds);
+        var bounds = new PixelRect(-1500, 20, -1100, 640); // 左側螢幕座標為負
+        _ = new SettingsStore(FilePath) { WindowBounds = bounds };
+        Assert.Equal(bounds, new SettingsStore(FilePath).WindowBounds);
+    }
+
+    [Theory]
+    [InlineData("""{"windowBounds":"x"}""")]
+    [InlineData("""{"windowBounds":[1,2,3]}""")]
+    [InlineData("""{"windowBounds":[1,2,"3",4]}""")]
+    [InlineData("""{"windowBounds":[10,10,10,400]}""")]
+    [InlineData("""{"windowBounds":[0,0,2000000000,400]}""")]
+    [InlineData("""{"windowBounds":[0,0,1.5,400]}""")]
+    public void RejectsGarbageBounds(string content)
+    {
+        File.WriteAllText(FilePath, content);
+        Assert.Null(new SettingsStore(FilePath).WindowBounds);
+    }
+}
