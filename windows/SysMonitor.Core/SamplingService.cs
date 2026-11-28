@@ -30,6 +30,12 @@ public sealed class SamplingService(Sampler sampler, SettingsStore settings)
         }
     }
 
+    /// <summary>明細開啟期間的最新完整樣本。</summary>
+    public Snapshot? Detail
+    {
+        get { lock (_lock) return _detail; }
+    }
+
     /// <summary>明細列；未開啟或第一筆尚未到達時為空。</summary>
     public IReadOnlyList<DetailRow> Rows()
     {

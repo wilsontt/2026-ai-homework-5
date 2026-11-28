@@ -41,6 +41,18 @@ public static class DetailLayout
         }).ToList();
     }
 
+    /// <summary>內容座標上的那一列；沒有項目的位置為 null。</summary>
+    public static int? RowAt(int x, int y, int clientWidth, int rowCount, int dpi)
+    {
+        var cells = Compute(clientWidth, rowCount, dpi);
+        for (var i = 0; i < cells.Count; i++)
+        {
+            var b = cells[i].Bounds;
+            if (x >= b.Left && x < b.Right && y >= b.Top && y < b.Bottom) return i;
+        }
+        return null;
+    }
+
     public static int ContentHeight(int clientWidth, int rowCount, int dpi)
     {
         var columns = Columns(clientWidth, dpi);

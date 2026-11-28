@@ -79,3 +79,22 @@ public class SamplingLoopTests
         Directory.Delete(folder, true);
     }
 }
+
+public class LatestDetailTests
+{
+    [Fact]
+    public void DetailSnapshotFollowsOpenState()
+    {
+        var folder = Directory.CreateTempSubdirectory("sysmonitor").FullName;
+        var service = new SamplingService(new Sampler(new UnsupportedMetricsSource(), () => DateTimeOffset.UtcNow),
+                                          new SettingsStore(Path.Combine(folder, "s.json")));
+        service.Tick();
+        Assert.Null(service.Detail);
+        service.DetailOpen = true;
+        service.Tick();
+        Assert.NotNull(service.Detail);
+        service.DetailOpen = false;
+        Assert.Null(service.Detail);
+        Directory.Delete(folder, true);
+    }
+}
