@@ -13,8 +13,8 @@ public final class Sampler {
 
     /// 間隔短於此值時沿用上次結果，避免極短區間造成跳動
     private static let minimumInterval: TimeInterval = 0.2
-    /// 網路前次樣本超過此時間即作廢，避免顯示長區間平均值
-    private static let staleNetworkAge: TimeInterval = 10
+    /// 網路、GPU 的前次樣本超過此時間即作廢，避免顯示長區間平均值
+    private static let staleSampleAge: TimeInterval = 10
     private static let volumeCacheAge: TimeInterval = 5
     private static let sensorCacheAge: TimeInterval = 5
     /// 查電力模式要啟動外部程式，間隔拉長
@@ -26,6 +26,8 @@ public final class Sampler {
     private var lastCPUUsage: CPUUsage?
     private var previousNetwork: (counters: [InterfaceCounter], time: Date)?
     private var lastNetworkRate: NetworkRate?
+    private var previousGPU: (times: [Int32: UInt64], time: Date)?
+    private var lastGPUPercent: Double?
     private var volumeCache: (value: [VolumeInfo], time: Date)?
     private var batteryCache: (value: BatteryInfo, time: Date)?
     private var thermalCache: (value: ThermalInfo, time: Date)?
@@ -49,7 +51,7 @@ public final class Sampler {
             timestamp: time,
             cpu: CPUInfo(usagePercent: cpu?.usage, userPercent: cpu?.user, systemPercent: cpu?.system,
                          coreCount: ProcessInfo.processInfo.processorCount),
-            gpu: full ? Calculations.gpu(source.gpus()) : .unavailable,
+            gpu: full ? sampleGPU(at: time) : .unavailable,
             memory: memory,
             volumes: full ? sampleVolumes(at: time) : [],
             network: NetworkInfo(
@@ -89,13 +91,36 @@ public final class Sampler {
         if let previous = previousNetwork {
             let elapsed = time.timeIntervalSince(previous.time)
             if elapsed >= 0, elapsed < Self.minimumInterval { return lastNetworkRate }
-            if elapsed <= Self.staleNetworkAge {
+            if elapsed <= Self.staleSampleAge {
                 rate = Calculations.networkRate(previous: previous.counters, current: counters, elapsed: elapsed)
             }
         }
         previousNetwork = (counters, time)
         lastNetworkRate = rate
         return rate
+    }
+
+    /// 系統的 Device Utilization % 在有負載時常回報 0，優先用累計 GPU 時間的差值。
+    private func sampleGPU(at time: Date) -> GPUInfo {
+        var info = Calculations.gpu(source.gpus())
+        guard let times = source.gpuTimes() else {
+            previousGPU = nil
+            return info // 硬體不提供累計時間，沿用系統回報值
+        }
+        if let previous = previousGPU {
+            let elapsed = time.timeIntervalSince(previous.time)
+            if elapsed >= 0, elapsed < Self.minimumInterval {
+                info.usagePercent = lastGPUPercent
+                return info
+            }
+            lastGPUPercent = elapsed <= Self.staleSampleAge
+                ? Calculations.gpuBusyPercent(previous: previous.times, current: times, elapsed: elapsed) : nil
+        } else {
+            lastGPUPercent = nil
+        }
+        previousGPU = (times, time)
+        info.usagePercent = lastGPUPercent
+        return info
     }
 
     private func sampleVolumes(at time: Date) -> [VolumeInfo] {

@@ -20,6 +20,8 @@ private final class FakeSource: MetricsSource {
     private(set) var pmsetCalls = 0
 
     func gpus() -> [RawGPU] { gpuCalls += 1; return rawGPUs }
+    var gpuNanos: [Int32: UInt64]?
+    func gpuTimes() -> [Int32: UInt64]? { gpuNanos }
     func battery() -> RawBattery? { batteryCalls += 1; return rawBattery }
     func thermal() -> RawThermal? { thermalCalls += 1; return rawThermal }
     func pmsetOutput() -> String? { pmsetCalls += 1; return pmset }
@@ -215,4 +217,39 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
     #expect(s.network.downloadBytesPerSec == nil)
     #expect(s.network.uploadBytesPerSec == 500)
     #expect(s.network.usagePercent == nil)
+}
+
+// Device Utilization % 在有負載時常回報 0，改以累計 GPU 時間的差值計算
+@Test func gpuUsageComesFromAccumulatedTime() {
+    let (sampler, source, clock) = makeSampler()
+    source.rawGPUs = [RawGPU(name: "GPU0", utilization: 0)]
+    source.gpuNanos = [1: 0, 2: 500_000_000]
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).gpu.usagePercent == nil)
+    source.gpuNanos = [1: 100_000_000, 2: 530_000_000, 3: 900_000_000] // pid 3 沒有前次值
+    clock.time += 1
+    let gpu = sampler.sample(scope: .full, scaleMbps: 100).gpu
+    #expect(gpu.name == "GPU0")
+    #expect(gpu.usagePercent == 13)
+}
+
+@Test func gpuAccumulatedTimeIsClampedAndIgnoresDecrease() {
+    let (sampler, source, clock) = makeSampler()
+    source.gpuNanos = [1: 0, 2: 900]
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    source.gpuNanos = [1: 3_000_000_000, 2: 100]
+    clock.time += 1
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).gpu.usagePercent == 100)
+}
+
+@Test func staleGPUSampleIsDiscarded() {
+    let (sampler, source, clock) = makeSampler()
+    source.gpuNanos = [1: 0]
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    clock.time += 11
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).gpu.usagePercent == nil)
+}
+
+@Test func gpuFallsBackToDeviceUtilizationWithoutAccumulatedTime() {
+    let (sampler, _, _) = makeSampler()
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).gpu.usagePercent == 25)
 }

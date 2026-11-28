@@ -42,6 +42,8 @@ public protocol MetricsSource {
     func interfaceCounters() -> [InterfaceCounter]?
     func volumes() -> [RawVolume]
     func gpus() -> [RawGPU]
+    /// 各行程累計 GPU 時間（奈秒）；硬體不提供時回傳 nil
+    func gpuTimes() -> [Int32: UInt64]?
     func battery() -> RawBattery?
     func thermal() -> RawThermal?
     /// `pmset -g` 的輸出

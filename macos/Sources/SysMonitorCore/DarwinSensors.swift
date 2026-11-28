@@ -26,6 +26,10 @@ extension DarwinMetricsSource {
         return result
     }
 
+    public func gpuTimes() -> [Int32: UInt64]? {
+        DarwinGPUTimes.read()
+    }
+
     public func battery() -> RawBattery? {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
         guard service != 0 else { return .absent }

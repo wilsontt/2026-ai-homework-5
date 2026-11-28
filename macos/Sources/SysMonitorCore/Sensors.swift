@@ -75,6 +75,17 @@ extension Calculations {
         return readings.max { ($0.usagePercent ?? -1) < ($1.usagePercent ?? -1) } ?? .unavailable
     }
 
+    /// 這段時間內 GPU 忙碌的百分比；只比對前後都存在的行程，累計值倒退記 0。
+    public static func gpuBusyPercent(previous: [Int32: UInt64], current: [Int32: UInt64],
+                                      elapsed: TimeInterval) -> Double? {
+        guard elapsed > 0 else { return nil }
+        let nanos = current.reduce(0.0) { total, item in
+            guard let before = previous[item.key], item.value >= before else { return total }
+            return total + Double(item.value - before)
+        }
+        return min(100, nanos / (elapsed * 1_000_000_000) * 100)
+    }
+
     public static func battery(_ raw: RawBattery?, powerMode: String?) -> BatteryInfo {
         switch raw {
         case nil:
