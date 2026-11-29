@@ -23,3 +23,13 @@
 | T8 | 5 最大化狀態遺失 | Windows | 記住最小化前的 `WindowState` 並還原 | Windows 實機確認 |
 | T9 | 9 誤收的 `windows/dump.json` | Windows | `git rm`，`.gitignore` 加 `dump.json` | `git ls-files` 無輸出 |
 | T10 | 文件 | 兩者 | 規格、`README.md`、`CLAUDE.md`（含溫度列「--」例外）、驗收清單；重新產出兩個程式 | 全部測試通過 |
+
+## 第二次審查追加（使用者核准）
+
+| 工作 | 平台 | 決定 | 驗證 |
+| :--- | :--- | :--- | :--- |
+| T11 低耗電關閉後仍顯示舊模式 | macOS | 低耗電狀態改變時作廢 `pmset` 快取 | 開到關即更新 |
+| T12 SMC 暫時失敗被永久快取 | macOS | 沒掃到鍵且有呼叫失敗時不快取 | `scanTemperatureKeys` 測試 |
+| T13 睡眠喚醒後排行顯示「無法讀取」 | macOS | `TopSampler.isWarmingUp`，同 Windows | 暖機判斷測試 |
+| T14 還原後更新慢、判斷未在 Core | Windows | `RankingSchedule`（暫停輪詢 250 ms）、`DetailWindowPolicy.RestoreMaximized` | xUnit |
+| T15 啟動時間缺值 | macOS | 不修，寫入 `README.md` 已知限制 | — |
