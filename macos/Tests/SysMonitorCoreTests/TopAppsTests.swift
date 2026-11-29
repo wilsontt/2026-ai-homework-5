@@ -152,3 +152,16 @@ private func rank(_ category: TopCategory, _ previous: TopSample?, _ current: To
     let result = rank(.gpu, sample(0, gpu: [442: 0]), current)
     #expect(result?.apps.first?.name == "WindowServer")
 }
+
+// 三個同 APP 行程各讀寫 100 MB/s：磁碟部分合併後最多 20 分
+@Test func estimateScoreCapsAfterMergingProcesses() {
+    let before = sample(0, [process(1, "A"), process(2, "A"), process(3, "A")])
+    let disk = sample(1, (1...3).map { process(Int32($0), "A", disk: 100_000_000) })
+    #expect(rank(.battery, before, disk)?.apps.map(\.value) == [20])
+    // CPU 滿載加磁碟全速也不超過 100 分；代表行程取單一分數最高者
+    let busy = sample(1, [process(1, "A", cpu: 2_000_000_000, disk: 100_000_000),
+                          process(2, "A", cpu: 6_000_000_000, disk: 100_000_000),
+                          process(3, "A", disk: 100_000_000)])
+    #expect(rank(.thermal, before, busy)?.apps
+            == [TopApp(name: "A", pid: 2, value: 100, unit: "score", share: 1)])
+}

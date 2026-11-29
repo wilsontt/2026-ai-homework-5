@@ -96,6 +96,20 @@ public class TopRankingTests
     }
 
     [Fact]
+    public void EstimateScoreCapsAfterMergingProcesses()
+    {
+        // 三個同名行程各讀寫 100 MB/s：磁碟部分合併後最多 20 分
+        var before = Sample(0, [P(1, "A"), P(2, "A"), P(3, "A")]);
+        var disk = Sample(1, [P(1, "A", io: 100_000_000), P(2, "A", io: 100_000_000), P(3, "A", io: 100_000_000)]);
+        Assert.Equal(20, Assert.Single(Rank(TopCategory.Battery, before, disk)!.Apps).Value, 9);
+        // CPU 滿載加磁碟全速也不超過 100 分；代表行程取單一分數最高者
+        var busy = Sample(1, [P(1, "A", cpu: 20_000_000, io: 100_000_000),
+                              P(2, "A", cpu: 60_000_000, io: 100_000_000), P(3, "A", io: 100_000_000)]);
+        var app = Assert.Single(Rank(TopCategory.Thermal, before, busy)!.Apps);
+        Assert.Equal(new TopApp("A", 2, 100, "score", 1), app);
+    }
+
+    [Fact]
     public void RateCategoriesNeedAnEarlierSample()
     {
         var current = Sample(1, [P(1, "A", ram: 1)]);

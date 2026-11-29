@@ -78,6 +78,13 @@ public enum TopRanking {
         let pid: Int32
         let app: AppIdentity
         let value: Double
+        /// CPU 百分比與每秒磁碟位元組，供推估分數在合併後重算
+        var cpu = 0.0, disk = 0.0
+    }
+
+    /// 電池與發熱的推估分數，0–100。
+    private static func score(cpu: Double, disk: Double) -> Double {
+        cpuWeight * min(100, cpu) + diskWeight * min(100, disk / fullDiskRate * 100)
     }
 
     /// - Returns: 缺少需要的資料（來源讀不到，或速率類沒有前次樣本）時回傳 nil。
@@ -101,9 +108,9 @@ public enum TopRanking {
                 switch category {
                 case .cpu: value = cpu
                 case .disk: value = disk
-                default: value = cpuWeight * min(100, cpu) + diskWeight * min(100, disk / fullDiskRate * 100)
+                default: value = score(cpu: cpu, disk: disk)
                 }
-                return Entry(pid: now.pid, app: now.app, value: value)
+                return Entry(pid: now.pid, app: now.app, value: value, cpu: cpu, disk: disk)
             }
         case .gpu:
             guard elapsed > 0, let before = previous?.gpuNanos, let now = current.gpuNanos else { return nil }
@@ -141,7 +148,10 @@ public enum TopRanking {
         let total = entries.reduce(0) { $0 + $1.value }
         return Dictionary(grouping: entries, by: \.app.key).values
             .compactMap { group -> TopApp? in
-                let value = group.reduce(0) { $0 + $1.value }
+                // 推估分數有上限，必須先加總 CPU 與磁碟再套公式
+                let value = category == .battery || category == .thermal
+                    ? score(cpu: group.reduce(0) { $0 + $1.cpu }, disk: group.reduce(0) { $0 + $1.disk })
+                    : group.reduce(0) { $0 + $1.value }
                 guard value > 0, let main = group.max(by: { $0.value < $1.value }) else { return nil }
                 let unit: String
                 let whole: Double

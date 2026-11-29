@@ -19,7 +19,8 @@ public static class TopRanking
     /// <summary>推估分數中，磁碟活動達此速率算滿分。</summary>
     private const double FullDiskRate = 100_000_000;
 
-    private record Entry(int Pid, string Name, double Value);
+    /// <summary>Cpu（百分比）與 Disk（每秒位元組）供推估分數在合併後重算。</summary>
+    private record Entry(int Pid, string Name, double Value, double Cpu = 0, double Disk = 0);
 
     /// <returns>缺少需要的資料（來源讀不到，或速率類沒有前次樣本）時為 null。</returns>
     public static TopAppsResult? Rank(TopCategory category, TopSample? previous, TopSample current,
@@ -66,11 +67,15 @@ public static class TopRanking
             {
                 TopCategory.Cpu => cpu,
                 TopCategory.Disk => disk,
-                _ => CpuWeight * Math.Min(100, cpu) + DiskWeight * Math.Min(100, disk / FullDiskRate * 100),
+                _ => Score(cpu, disk),
             };
-            return new Entry(p.Pid, p.Name, value);
+            return new Entry(p.Pid, p.Name, value, cpu, disk);
         });
     }
+
+    /// <summary>電池與發熱的推估分數，0–100。</summary>
+    private static double Score(double cpu, double disk) =>
+        CpuWeight * Math.Min(100, cpu) + DiskWeight * Math.Min(100, disk / FullDiskRate * 100);
 
     private static double Delta(ulong before, ulong after) => after >= before ? after - before : 0;
 
@@ -87,7 +92,11 @@ public static class TopRanking
         };
         // 同名執行檔合併為一筆，名稱與 PID 取數值最大的行程
         return entries.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(g => (Main: g.MaxBy(e => e.Value)!, Value: g.Sum(e => e.Value)))
+            // 推估分數有上限，必須先加總 CPU 與磁碟再套公式
+            .Select(g => (Main: g.MaxBy(e => e.Value)!,
+                          Value: category is TopCategory.Battery or TopCategory.Thermal
+                              ? Score(g.Sum(e => e.Cpu), g.Sum(e => e.Disk))
+                              : g.Sum(e => e.Value)))
             .Where(g => g.Value > 0)
             .OrderByDescending(g => g.Value).ThenBy(g => g.Main.Name, StringComparer.Ordinal)
             .Take(Limit)
