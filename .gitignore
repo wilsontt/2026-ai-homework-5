@@ -1,5 +1,8 @@
 .DS_Store
 .claude/
+1.docs/0.AI-homework5/
+1.docs/1.0.chat_history/
+
 .superpowers/
 macos/.build/
 macos/dist/
@@ -9,3 +12,17 @@ windows/**/obj/
 .local/
 Library/
 dump.json
+out.json
+
+# 機密檔案
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa*
+secrets.json
+credentials.json
+appsettings*.json
