@@ -10,6 +10,8 @@ public static class DetailLayout
     private const int Padding = 14, Gap = 10, MeterWidth = 40, MeterHeight = 54, TextWidth = 120;
     /// <summary>欄比基本欄寬寬時，多出的空間先給細項文字，最寬到此值。</summary>
     private const int MaximumTextWidth = 220;
+    /// <summary>每欄至少這麼寬才多切一欄，多欄時文字欄不會比單欄拉寬後更窄。</summary>
+    private const int ColumnSplitWidth = ColumnWidth + MaximumTextWidth - TextWidth;
     private const int BaseDpi = 96;
     private const double MinimumValueScale = 0.7;
 
@@ -18,7 +20,7 @@ public static class DetailLayout
     public static PixelSize Scale(PixelSize size, int dpi) => new(Pixels(size.Width, dpi), Pixels(size.Height, dpi));
 
     private static int Columns(int clientWidth, int dpi) =>
-        Math.Max(1, clientWidth / Pixels(ColumnWidth, dpi));
+        Math.Max(1, clientWidth / Pixels(ColumnSplitWidth, dpi));
 
     public static IReadOnlyList<RowCell> Compute(int clientWidth, int rowCount, int dpi)
     {

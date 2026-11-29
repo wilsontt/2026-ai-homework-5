@@ -104,7 +104,7 @@ public class RowHitTests
     [Fact]
     public void RowAtSecondColumnAndEmptyCell()
     {
-        Assert.Equal(1, DetailLayout.RowAt(400, 10, 700, 3, 96));
-        Assert.Null(DetailLayout.RowAt(400, 80, 700, 3, 96)); // 第二列右側沒有項目
+        Assert.Equal(1, DetailLayout.RowAt(500, 10, 900, 3, 96));
+        Assert.Null(DetailLayout.RowAt(500, 80, 900, 3, 96)); // 第二列右側沒有項目
     }
 }

@@ -11,9 +11,10 @@ public class DetailLayoutTests
     [InlineData(-1, 1)]
     [InlineData(0, 1)]
     [InlineData(339, 1)]
-    [InlineData(679, 1)]
-    [InlineData(680, 2)]
-    [InlineData(1020, 3)]
+    [InlineData(879, 1)]
+    [InlineData(880, 2)]
+    [InlineData(1319, 2)]
+    [InlineData(1320, 3)]
     public void ColumnCountFollowsWidth(int width, int expected) => Assert.Equal(expected, Columns(width));
 
     [Theory]
@@ -54,8 +55,11 @@ public class DetailLayoutTests
     [InlineData(364, 96, 144)]
     [InlineData(440, 96, 220)]
     [InlineData(679, 96, 220)]
-    [InlineData(680, 96, 120)]
+    [InlineData(680, 96, 220)]
+    [InlineData(880, 96, 220)]
+    [InlineData(1366, 96, 220)]
     [InlineData(546, 144, 216)]
+    [InlineData(1320, 144, 330)]
     public void DetailTextWidensWithTheColumn(int width, int dpi, int expected)
     {
         var cell = DetailLayout.Compute(width, 8, dpi)[0];
@@ -78,8 +82,8 @@ public class DetailLayoutTests
     public void ContentHeightCoversAllRows()
     {
         Assert.Equal(76 * 12, DetailLayout.ContentHeight(400, 12, 96));
-        Assert.Equal(76 * 4, DetailLayout.ContentHeight(1020, 12, 96));
-        Assert.Equal(76 * 5, DetailLayout.ContentHeight(1020, 13, 96));
+        Assert.Equal(76 * 4, DetailLayout.ContentHeight(1320, 12, 96));
+        Assert.Equal(76 * 5, DetailLayout.ContentHeight(1320, 13, 96));
         Assert.Equal(0, DetailLayout.ContentHeight(400, 0, 96));
         Assert.Empty(DetailLayout.Compute(400, 0, 96));
     }
