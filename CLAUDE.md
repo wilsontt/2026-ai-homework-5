@@ -33,7 +33,7 @@ export NUGET_PACKAGES="$PWD/../.local/nuget" DOTNET_CLI_HOME="$PWD/../.local/dot
 dotnet test SysMonitor.Tests --no-restore --disable-build-servers -m:1 -p:UseSharedCompilation=false
 ```
 
-- `publish.sh` 需要還原套件，沙箱內連 NuGet 會在 TLS 失敗。
+- `publish.sh` 需要還原套件時，沙箱內連 NuGet 會在 TLS 失敗；套件已在 `.local/nuget` 時，套用上述環境變數即可在沙箱內發佈。
 - SwiftPM 自帶沙箱與外層衝突；`macos/*.sh` 可用 `SWIFT_BUILD_FLAGS` 附加參數（例如 `--disable-sandbox`）。
 - 沙箱不能開啟 App；畫面行為由使用者依驗收清單確認。
 
@@ -55,7 +55,7 @@ dotnet test SysMonitor.Tests --no-restore --disable-build-servers -m:1 -p:UseSha
 
 ## 不可違反的規則
 
-- 讀不到的值是 `null`，畫面顯示「無法讀取」；不得用 0 或假數據代替。推估值標「推估」。
+- 讀不到的值是 `null`，畫面顯示「無法讀取」；不得用 0 或假數據代替。推估值標「推估」。唯一例外：溫度列細項的 GPU、硬碟溫度顯示「--」（規格 5.3）。
 - 兩平台 `--dump-json` 結構相同（規格 5.3）；改模型時兩邊一起改。
 - `spec/hourglass.json` 是兩平台色階的共用測試向量。
 - 出貨程式零第三方套件（xUnit 僅測試用）、不需管理員權限、不開網路連接埠。
