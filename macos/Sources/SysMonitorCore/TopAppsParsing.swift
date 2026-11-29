@@ -50,6 +50,12 @@ public enum TopParsing {
         return Int32(text.dropFirst(4).prefix { $0 != "," })
     }
 
+    /// `AppUsage` 內各項 `accumulatedGPUTime` 的合計；一項都讀不到回傳 nil。
+    public static func gpuClientNanos(_ usage: [[String: Any]]) -> UInt64? {
+        let values = usage.compactMap { ($0["accumulatedGPUTime"] as? NSNumber)?.uint64Value }
+        return values.isEmpty ? nil : values.reduce(0, &+)
+    }
+
     /// 歸屬到執行檔路徑中最外層的 `.app`；沒有就用行程名稱。
     public static func appIdentity(path: String?, fallback: String) -> AppIdentity {
         let components = (path ?? "").split(separator: "/")

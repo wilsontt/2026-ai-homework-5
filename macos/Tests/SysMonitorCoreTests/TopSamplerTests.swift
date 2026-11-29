@@ -13,7 +13,7 @@ private final class FakeProcessSource: ProcessSource {
             pid: 1, startTime: 1, app: AppIdentity(key: "A", name: "A"),
             cpuNanos: cpuNanos, footprintBytes: 10, diskBytes: 0)], hiddenCount: 0)
     }
-    func gpuTimes() -> [Int32: UInt64]? { gpuCalls += 1; return [:] }
+    func gpuTimes() -> [GPUClientTime]? { gpuCalls += 1; return [] }
     func networkTraffic() -> [Int32: RawTraffic]? { networkCalls += 1; return nil }
 }
 

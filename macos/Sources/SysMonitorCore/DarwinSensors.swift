@@ -52,7 +52,7 @@ extension DarwinMetricsSource {
         return (0...last).map { kinds[$0] }
     }
 
-    public func gpuTimes() -> [Int32: UInt64]? {
+    public func gpuTimes() -> [GPUClientTime]? {
         DarwinGPUTimes.read()
     }
 

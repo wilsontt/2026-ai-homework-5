@@ -20,15 +20,21 @@ private final class FakeSource: MetricsSource {
     private(set) var pmsetCalls = 0
 
     func gpus() -> [RawGPU] { gpuCalls += 1; return rawGPUs }
-    var gpuNanos: [Int32: UInt64]?
+    var gpuClients: [GPUClientTime]?
+    /// 每個行程一個連線的簡寫
+    var gpuNanos: [Int32: UInt64]? {
+        get { nil }
+        set { gpuClients = newValue?.map { GPUClientTime(id: UInt64($0.key), pid: $0.key, nanos: $0.value) } }
+    }
+    var lowPower = false
     var kinds: [String?] = ["performance"]
     private(set) var kindCalls = 0
     func coreKinds() -> [String?] { kindCalls += 1; return kinds }
-    func gpuTimes() -> [Int32: UInt64]? { gpuNanos }
+    func gpuTimes() -> [GPUClientTime]? { gpuClients }
     func battery() -> RawBattery? { batteryCalls += 1; return rawBattery }
     func thermal() -> RawThermal? { thermalCalls += 1; return rawThermal }
     func pmsetOutput() -> String? { pmsetCalls += 1; return pmset }
-    func lowPowerModeEnabled() -> Bool { false }
+    func lowPowerModeEnabled() -> Bool { lowPower }
 
     static func volume(_ path: String) -> RawVolume {
         .init(name: path, mountPath: path, isLocal: true, totalBytes: 100,
@@ -298,4 +304,29 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
     #expect(sampler.sample(scope: .full, scaleMbps: 100).cpu.cores.first?.kind == nil)
     _ = sampler.sample(scope: .full, scaleMbps: 100)
     #expect(source.kindCalls == 2)
+}
+
+@Test func closingOneGPUClientKeepsTheOthersUsage() {
+    let (sampler, source, clock) = makeSampler()
+    source.gpuClients = [GPUClientTime(id: 1, pid: 7, nanos: 50_000_000_000),
+                         GPUClientTime(id: 2, pid: 7, nanos: 1_000_000_000)]
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    // 連線 2 關閉；連線 1 跑了 0.2 秒；同一行程的新連線 3 跑了 0.1 秒；新行程 8 不計
+    source.gpuClients = [GPUClientTime(id: 1, pid: 7, nanos: 50_200_000_000),
+                         GPUClientTime(id: 3, pid: 7, nanos: 100_000_000),
+                         GPUClientTime(id: 4, pid: 8, nanos: 900_000_000)]
+    clock.time += 1
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).gpu.usagePercent == 30)
+}
+
+@Test func lowPowerModeUpdatesWhilePmsetIsCached() {
+    let (sampler, source, clock) = makeSampler()
+    source.rawBattery = .present(BatteryValues(
+        currentCapacity: 50, maxCapacity: 100, nominalCapacity: nil, rawMaxCapacity: nil,
+        designCapacity: nil, cycleCount: nil, externalConnected: nil, isCharging: nil))
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).battery.powerMode == "automatic")
+    source.lowPower = true
+    clock.time += 6 // 超過電池快取、仍在 pmset 快取內
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).battery.powerMode == "low")
+    #expect(source.pmsetCalls == 1)
 }

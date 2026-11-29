@@ -61,10 +61,10 @@ public struct RawTraffic: Equatable {
 public struct TopSample {
     public var time: Date
     public var list: ProcessList?
-    public var gpuNanos: [Int32: UInt64]?
+    public var gpuClients: [GPUClientTime]?
     public var traffic: [Int32: RawTraffic]?
-    public init(time: Date, list: ProcessList?, gpuNanos: [Int32: UInt64]?, traffic: [Int32: RawTraffic]?) {
-        (self.time, self.list, self.gpuNanos, self.traffic) = (time, list, gpuNanos, traffic)
+    public init(time: Date, list: ProcessList?, gpuClients: [GPUClientTime]?, traffic: [Int32: RawTraffic]?) {
+        (self.time, self.list, self.gpuClients, self.traffic) = (time, list, gpuClients, traffic)
     }
 }
 
@@ -113,13 +113,12 @@ public enum TopRanking {
                 return Entry(pid: now.pid, app: now.app, value: value, cpu: cpu, disk: disk)
             }
         case .gpu:
-            guard elapsed > 0, let before = previous?.gpuNanos, let now = current.gpuNanos else { return nil }
+            guard elapsed > 0, let before = previous?.gpuClients, let now = current.gpuClients else { return nil }
             let apps = identities(current.list)
-            entries = now.compactMap { pid, nanos in
-                guard let then = before[pid] else { return nil }
+            entries = Calculations.gpuDeltas(previous: before, current: now).map { pid, nanos in
                 let name = "PID \(pid)"
                 return Entry(pid: pid, app: apps[pid] ?? AppIdentity(key: name, name: name),
-                             value: delta(then, nanos) / (elapsed * 1_000_000_000) * 100)
+                             value: Double(nanos) / (elapsed * 1_000_000_000) * 100)
             }
         case .network:
             guard elapsed > 0, let before = previous?.traffic, let now = current.traffic else { return nil }

@@ -3,8 +3,8 @@ import Foundation
 /// 排行用的系統原始資料；讀取失敗回傳 nil。
 public protocol ProcessSource {
     func processes() -> ProcessList?
-    /// 各行程累計 GPU 時間（奈秒）
-    func gpuTimes() -> [Int32: UInt64]?
+    /// 各 GPU 連線的累計時間
+    func gpuTimes() -> [GPUClientTime]?
     func networkTraffic() -> [Int32: RawTraffic]?
 }
 
@@ -28,7 +28,7 @@ public final class TopSampler {
         let gpu = category == .gpu ? source.gpuTimes() : nil
         // nettop 要跑一兩秒，時間取在讀完計數之後
         let time = now()
-        let current = TopSample(time: time, list: source.processes(), gpuNanos: gpu, traffic: network)
+        let current = TopSample(time: time, list: source.processes(), gpuClients: gpu, traffic: network)
         var before: TopSample?
         if let previous, previous.category == category {
             let age = time.timeIntervalSince(previous.sample.time)

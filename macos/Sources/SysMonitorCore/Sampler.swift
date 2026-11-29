@@ -17,8 +17,8 @@ public final class Sampler {
     private static let staleSampleAge: TimeInterval = 10
     private static let volumeCacheAge: TimeInterval = 5
     private static let sensorCacheAge: TimeInterval = 5
-    /// 查電力模式要啟動外部程式，間隔拉長
-    private static let powerModeCacheAge: TimeInterval = 30
+    /// `pmset` 要啟動外部程式，間隔拉長
+    private static let pmsetCacheAge: TimeInterval = 30
 
     private let source: MetricsSource
     private let now: () -> Date
@@ -28,12 +28,12 @@ public final class Sampler {
     private var coreKinds: [String?] = []
     private var previousNetwork: (counters: [InterfaceCounter], time: Date)?
     private var lastNetworkRate: NetworkRate?
-    private var previousGPU: (times: [Int32: UInt64], time: Date)?
+    private var previousGPU: (times: [GPUClientTime], time: Date)?
     private var lastGPUPercent: Double?
     private var volumeCache: (value: [VolumeInfo], time: Date)?
     private var batteryCache: (value: BatteryInfo, time: Date)?
     private var thermalCache: (value: ThermalInfo, time: Date)?
-    private var powerModeCache: (value: String?, time: Date)?
+    private var pmsetCache: (value: String?, time: Date)?
 
     public init(source: MetricsSource, now: @escaping () -> Date = Date.init) {
         self.source = source
@@ -155,10 +155,9 @@ public final class Sampler {
 
     private func sampleBattery(at time: Date) -> BatteryInfo {
         cached(&batteryCache, age: Self.sensorCacheAge, at: time) {
-            let mode = cached(&powerModeCache, age: Self.powerModeCacheAge, at: time) {
-                Calculations.powerMode(pmsetOutput: source.pmsetOutput(),
-                                       lowPowerEnabled: source.lowPowerModeEnabled())
-            }
+            let output = cached(&pmsetCache, age: Self.pmsetCacheAge, at: time) { source.pmsetOutput() }
+            // 低耗電模式查詢很便宜，每次都重讀
+            let mode = Calculations.powerMode(pmsetOutput: output, lowPowerEnabled: source.lowPowerModeEnabled())
             return Calculations.battery(source.battery(), powerMode: mode)
         }
     }

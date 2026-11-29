@@ -12,7 +12,8 @@ private func sample(_ seconds: TimeInterval, _ processes: [RawProcess]? = [], hi
                     gpu: [Int32: UInt64]? = nil, traffic: [Int32: RawTraffic]? = nil) -> TopSample {
     TopSample(time: Date(timeIntervalSince1970: seconds),
               list: processes.map { ProcessList(processes: $0, hiddenCount: hidden) },
-              gpuNanos: gpu, traffic: traffic)
+              gpuClients: gpu?.map { GPUClientTime(id: UInt64($0.key), pid: $0.key, nanos: $0.value) },
+              traffic: traffic)
 }
 
 private func rank(_ category: TopCategory, _ previous: TopSample?, _ current: TopSample) -> TopAppsResult? {
@@ -164,4 +165,13 @@ private func rank(_ category: TopCategory, _ previous: TopSample?, _ current: To
                           process(3, "A", disk: 100_000_000)])
     #expect(rank(.thermal, before, busy)?.apps
             == [TopApp(name: "A", pid: 2, value: 100, unit: "score", share: 1)])
+}
+
+// 沒有任何累計時間欄位代表硬體不提供，不得當成 0
+@Test func gpuClientNanosIsNilWithoutTheCounter() {
+    #expect(TopParsing.gpuClientNanos([]) == nil)
+    #expect(TopParsing.gpuClientNanos([["API": "Metal"]]) == nil)
+    #expect(TopParsing.gpuClientNanos([["accumulatedGPUTime": NSNumber(value: 0)]]) == 0)
+    #expect(TopParsing.gpuClientNanos([["accumulatedGPUTime": NSNumber(value: 5)], ["API": "GL"],
+                                       ["accumulatedGPUTime": NSNumber(value: 7)]]) == 12)
 }

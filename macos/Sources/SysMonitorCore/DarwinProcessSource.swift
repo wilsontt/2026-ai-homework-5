@@ -53,7 +53,7 @@ public struct DarwinProcessSource: ProcessSource {
         return ProcessList(processes: processes, hiddenCount: hidden, hiddenApps: hiddenApps)
     }
 
-    public func gpuTimes() -> [Int32: UInt64]? {
+    public func gpuTimes() -> [GPUClientTime]? {
         DarwinGPUTimes.read()
     }
 

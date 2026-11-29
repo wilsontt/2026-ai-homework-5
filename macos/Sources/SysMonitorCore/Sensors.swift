@@ -11,6 +11,16 @@ public struct RawGPU: Equatable {
     }
 }
 
+/// 單一 GPU user client 的累計 GPU 時間；id 為 IORegistry entry ID。
+public struct GPUClientTime: Equatable {
+    public var id: UInt64
+    public var pid: Int32
+    public var nanos: UInt64
+    public init(id: UInt64, pid: Int32, nanos: UInt64) {
+        (self.id, self.pid, self.nanos) = (id, pid, nanos)
+    }
+}
+
 public struct BatteryValues: Equatable {
     /// 目前電量與滿電量；兩者單位相同即可（百分比或 mAh）
     public var currentCapacity, maxCapacity: Int?
@@ -77,14 +87,24 @@ extension Calculations {
         return readings.max { ($0.usagePercent ?? -1) < ($1.usagePercent ?? -1) } ?? .unavailable
     }
 
-    /// 這段時間內 GPU 忙碌的百分比；只比對前後都存在的行程，累計值倒退記 0。
-    public static func gpuBusyPercent(previous: [Int32: UInt64], current: [Int32: UInt64],
+    /// 各行程在兩次取樣間增加的 GPU 時間。逐連線相減，連線關閉不影響同行程的其他連線。
+    /// 只計前次就存在的行程；其新連線整筆計入；累計值倒退記 0。
+    public static func gpuDeltas(previous: [GPUClientTime], current: [GPUClientTime]) -> [Int32: UInt64] {
+        let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let knownPIDs = Set(previous.map(\.pid))
+        var result: [Int32: UInt64] = [:]
+        for client in current where knownPIDs.contains(client.pid) {
+            let old = before[client.id].flatMap { $0.pid == client.pid ? $0.nanos : nil } ?? 0
+            result[client.pid, default: 0] &+= client.nanos >= old ? client.nanos - old : 0
+        }
+        return result
+    }
+
+    /// 這段時間內 GPU 忙碌的百分比。
+    public static func gpuBusyPercent(previous: [GPUClientTime], current: [GPUClientTime],
                                       elapsed: TimeInterval) -> Double? {
         guard elapsed > 0 else { return nil }
-        let nanos = current.reduce(0.0) { total, item in
-            guard let before = previous[item.key], item.value >= before else { return total }
-            return total + Double(item.value - before)
-        }
+        let nanos = gpuDeltas(previous: previous, current: current).values.reduce(0.0) { $0 + Double($1) }
         return min(100, nanos / (elapsed * 1_000_000_000) * 100)
     }
 
