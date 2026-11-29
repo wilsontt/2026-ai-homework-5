@@ -4,6 +4,19 @@
 
 macOS 與 Windows 是兩支獨立的程式，行為依同一份規格。
 
+## 畫面
+
+<table>
+  <tr>
+    <th>macOS</th>
+    <th>Windows</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="1.docs/images/SysMonitor-macOS.png" alt="macOS 版選單列圖示與明細視窗" width="320"></td>
+    <td valign="top"><img src="1.docs/images/SysMonitor-Windows.png" alt="Windows 版明細視窗與工作列" width="374"></td>
+  </tr>
+</table>
+
 ## 功能
 
 | 項目 | 主畫面顯示 |
@@ -115,6 +128,7 @@ SysMonitor.exe --dump-json > dump.json
   analysis/     需求原稿與規格、設計文件
   plans/        各階段實作計畫
   acceptance/   各階段驗收紀錄
+  images/       README 使用的畫面截圖
 macos/          Swift 版（SwiftPM）
 windows/        C# 版（.NET 10、Windows Forms）
 spec/           兩平台共用的測試向量
