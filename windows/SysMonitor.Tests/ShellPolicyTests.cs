@@ -150,3 +150,14 @@ public class EmptyWindowTests
             [new ScreenWindow(2, new PixelRect(50, 10, 50, 90), false, true), target]));
     }
 }
+
+public class RestoreStateTests
+{
+    [Theory]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, false, true)]
+    [InlineData(false, true, false, false)]
+    public void MinimizingKeepsTheEarlierState(bool previous, bool minimized, bool maximized, bool expected) =>
+        Assert.Equal(expected, DetailWindowPolicy.RestoreMaximized(previous, minimized, maximized));
+}

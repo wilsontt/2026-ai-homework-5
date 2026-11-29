@@ -10,6 +10,21 @@ public interface IProcessSource
     IReadOnlyDictionary<int, int>? TcpConnections();
 }
 
+/// <summary>排行開啟期間何時更新畫面、多久後再取樣。</summary>
+public static class RankingSchedule
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan FollowUpDelay = TimeSpan.FromSeconds(1);
+    /// <summary>暫停時只檢查是否解除，間隔要短，還原後才能很快更新。</summary>
+    private static readonly TimeSpan PausedPoll = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>暖機中沒有結果時保留畫面（舊清單或「讀取中…」）。</summary>
+    public static bool ShouldPublish(TopAppsResult? result, bool warmingUp) => result is not null || !warmingUp;
+
+    public static TimeSpan Delay(bool paused, bool warmingUp) =>
+        paused ? PausedPoll : warmingUp ? FollowUpDelay : Interval;
+}
+
 /// <summary>保存前次樣本以計算速率。非執行緒安全，由呼叫端序列化。</summary>
 public sealed class TopSampler(IProcessSource source, Func<DateTimeOffset> now)
 {

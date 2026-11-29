@@ -40,6 +40,10 @@ public static class DetailWindowPolicy
             other.IsVisible && other.IsTopmost == target.IsTopmost && other.Bounds.Overlaps(target.Bounds));
     }
 
+    /// <summary>最小化後叫回時是否應還原成最大化：最小化期間沿用先前狀態。</summary>
+    public static bool RestoreMaximized(bool previous, bool minimized, bool maximized) =>
+        minimized ? previous : maximized;
+
     /// <summary>第一次開啟：工作區右下角（靠近通知區域）。</summary>
     public static PixelRect InitialBounds(PixelRect workArea, PixelSize size)
     {

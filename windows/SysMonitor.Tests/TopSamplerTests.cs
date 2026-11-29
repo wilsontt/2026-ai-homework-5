@@ -100,3 +100,25 @@ public class TopSamplerTests
         Assert.Null(sampler.Sample(TopCategory.Cpu));
     }
 }
+
+public class RankingScheduleTests
+{
+    private static readonly TopAppsResult Result = new("cpu", false, null, []);
+
+    [Fact]
+    public void KeepsTheScreenOnlyWhileWarmingUpWithoutAResult()
+    {
+        Assert.False(RankingSchedule.ShouldPublish(null, warmingUp: true));
+        Assert.True(RankingSchedule.ShouldPublish(null, warmingUp: false));
+        Assert.True(RankingSchedule.ShouldPublish(Result, warmingUp: true));
+        Assert.True(RankingSchedule.ShouldPublish(Result, warmingUp: false));
+    }
+
+    [Theory]
+    [InlineData(false, false, 3000)]
+    [InlineData(false, true, 1000)]
+    [InlineData(true, false, 250)]
+    [InlineData(true, true, 250)]
+    public void DelayIsShortWhilePausedSoRestoreIsNoticed(bool paused, bool warmingUp, int milliseconds) =>
+        Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), RankingSchedule.Delay(paused, warmingUp));
+}

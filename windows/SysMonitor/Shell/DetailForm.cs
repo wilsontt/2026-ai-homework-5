@@ -16,8 +16,8 @@ internal sealed class DetailForm : Form
     private readonly RowPanel _rows = new() { Dock = DockStyle.Fill };
     private readonly RankingPanel _ranking = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly RankingEngine _engine;
-    /// <summary>最小化前的狀態，叫回時還原成一般或最大化。</summary>
-    private FormWindowState _restoreState = FormWindowState.Normal;
+    /// <summary>最小化前是否為最大化。</summary>
+    private bool _restoreMaximized;
 
     public event Action? QuitRequested;
 
@@ -75,7 +75,8 @@ internal sealed class DetailForm : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        if (WindowState != FormWindowState.Minimized) _restoreState = WindowState;
+        _restoreMaximized = DetailWindowPolicy.RestoreMaximized(_restoreMaximized,
+            WindowState == FormWindowState.Minimized, WindowState == FormWindowState.Maximized);
         // 建構期間就可能觸發，此時取樣器還沒建立
         if (_engine is not null) _engine.Paused = WindowState == FormWindowState.Minimized;
     }
@@ -89,7 +90,8 @@ internal sealed class DetailForm : Form
     /// <summary>帶到最前面。</summary>
     public void BringForward()
     {
-        if (WindowState == FormWindowState.Minimized) WindowState = _restoreState;
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = _restoreMaximized ? FormWindowState.Maximized : FormWindowState.Normal;
         // 先設最上層再依置頂設定還原，確保叫得到最前面
         TopMost = true;
         TopMost = _settings.IsPinned;
