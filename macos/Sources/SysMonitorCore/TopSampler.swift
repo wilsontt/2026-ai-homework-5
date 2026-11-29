@@ -22,7 +22,10 @@ public final class TopSampler {
         self.now = now
     }
 
-    /// - Returns: 缺資料時回傳 nil（速率類第一次取樣也是）。
+    /// 上一次取樣沒有可用的前次樣本（第一次、換類別或已過期）；此時沒有結果不算讀取失敗。
+    public private(set) var isWarmingUp = false
+
+    /// - Returns: 缺資料時回傳 nil（速率類暖機中也是）。
     public func sample(_ category: TopCategory) -> TopAppsResult? {
         let network = category == .network ? source.networkTraffic() : nil
         let gpu = category == .gpu ? source.gpuTimes() : nil
@@ -34,6 +37,7 @@ public final class TopSampler {
             let age = time.timeIntervalSince(previous.sample.time)
             if age >= 0, age <= Self.staleAge { before = previous.sample }
         }
+        isWarmingUp = before == nil
         previous = (category, current)
         return TopRanking.rank(category, previous: before, current: current,
                                coreCount: ProcessInfo.processInfo.processorCount,

@@ -27,7 +27,7 @@ final class TopAppsEngine: ObservableObject {
         result = nil
         failed = false
         queue.async { [sampler] in sampler.reset() }
-        sample(category, generation: generation, attempt: 1)
+        sample(category, generation: generation)
     }
 
     func close() {
@@ -39,18 +39,21 @@ final class TopAppsEngine: ObservableObject {
     }
 
     /// 上一次完成後才排下一次，取樣再慢也不會堆積。
-    private func sample(_ category: TopCategory, generation current: Int, attempt: Int) {
+    private func sample(_ category: TopCategory, generation current: Int) {
         queue.async { [weak self, sampler] in
             let result = sampler.sample(category)
+            let warmingUp = sampler.isWarmingUp
             DispatchQueue.main.async {
                 guard let self, current == self.generation else { return }
-                self.result = result
-                // 速率類第一次沒有結果是正常的
-                self.failed = result == nil && attempt > 1
-                let delay = attempt == 1 ? Self.followUpDelay : Self.interval
+                // 速率類暖機中沒有結果是正常的：保留畫面（舊清單或「讀取中…」），很快補取
+                if result != nil || !warmingUp {
+                    self.result = result
+                    self.failed = result == nil
+                }
+                let delay = warmingUp ? Self.followUpDelay : Self.interval
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     guard let self, current == self.generation else { return }
-                    self.sample(category, generation: current, attempt: attempt + 1)
+                    self.sample(category, generation: current)
                 }
             }
         }

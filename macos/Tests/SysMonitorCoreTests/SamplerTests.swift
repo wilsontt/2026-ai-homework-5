@@ -328,5 +328,22 @@ private func makeSampler() -> (Sampler, FakeSource, Clock) {
     source.lowPower = true
     clock.time += 6 // 超過電池快取、仍在 pmset 快取內
     #expect(sampler.sample(scope: .full, scaleMbps: 100).battery.powerMode == "low")
-    #expect(source.pmsetCalls == 1)
+    #expect(source.pmsetCalls == 2) // 低耗電狀態改變，pmset 快取作廢
+    clock.time += 6
+    _ = sampler.sample(scope: .full, scaleMbps: 100)
+    #expect(source.pmsetCalls == 2) // 狀態沒變就沿用快取
+}
+
+@Test func turningLowPowerOffDropsTheCachedPmsetOutput() {
+    let (sampler, source, clock) = makeSampler()
+    source.rawBattery = .present(BatteryValues(
+        currentCapacity: 50, maxCapacity: 100, nominalCapacity: nil, rawMaxCapacity: nil,
+        designCapacity: nil, cycleCount: nil, externalConnected: nil, isCharging: nil))
+    source.lowPower = true
+    source.pmset = " powermode 1"
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).battery.powerMode == "low")
+    source.lowPower = false
+    source.pmset = " powermode 0"
+    clock.time += 6
+    #expect(sampler.sample(scope: .full, scaleMbps: 100).battery.powerMode == "automatic")
 }

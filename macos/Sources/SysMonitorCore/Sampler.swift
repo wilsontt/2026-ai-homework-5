@@ -34,6 +34,7 @@ public final class Sampler {
     private var batteryCache: (value: BatteryInfo, time: Date)?
     private var thermalCache: (value: ThermalInfo, time: Date)?
     private var pmsetCache: (value: String?, time: Date)?
+    private var lastLowPower: Bool?
 
     public init(source: MetricsSource, now: @escaping () -> Date = Date.init) {
         self.source = source
@@ -155,9 +156,12 @@ public final class Sampler {
 
     private func sampleBattery(at time: Date) -> BatteryInfo {
         cached(&batteryCache, age: Self.sensorCacheAge, at: time) {
+            // 低耗電模式查詢很便宜，每次都重讀；狀態改變代表快取的 pmset 輸出已過時
+            let lowPower = source.lowPowerModeEnabled()
+            if lowPower != lastLowPower { pmsetCache = nil }
+            lastLowPower = lowPower
             let output = cached(&pmsetCache, age: Self.pmsetCacheAge, at: time) { source.pmsetOutput() }
-            // 低耗電模式查詢很便宜，每次都重讀
-            let mode = Calculations.powerMode(pmsetOutput: output, lowPowerEnabled: source.lowPowerModeEnabled())
+            let mode = Calculations.powerMode(pmsetOutput: output, lowPowerEnabled: lowPower)
             return Calculations.battery(source.battery(), powerMode: mode)
         }
     }

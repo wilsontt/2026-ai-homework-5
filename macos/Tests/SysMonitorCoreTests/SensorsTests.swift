@@ -121,3 +121,15 @@ private func values(current: Int? = 83, max: Int? = 100, nominal: Int? = 8605, r
     #expect(Calculations.gpu([RawGPU(name: "A", utilization: 1, coreCount: 40)]).coreCount == 40)
     #expect(Calculations.gpu([RawGPU(name: "A", utilization: 1, coreCount: 0)]).coreCount == nil)
 }
+
+// SMC 呼叫失敗而掃不到任何鍵時不可快取，下一輪要重試
+@Test func smcKeyScanCachesOnlyTrustworthyResults() {
+    func scan(_ names: [String?]) -> (keys: [String], cacheable: Bool) {
+        SMCReader.scanTemperatureKeys(count: UInt32(names.count)) { names[Int($0)] }
+    }
+    #expect(scan(["Tp01", "FNum", "TH0a"]).keys == ["Tp01", "TH0a"])
+    #expect(scan(["Tp01", nil]).cacheable)
+    #expect(scan(["FNum"]).cacheable) // 確實沒有溫度鍵
+    #expect(!scan([nil, nil]).cacheable)
+    #expect(!scan(["FNum", nil]).cacheable)
+}

@@ -63,3 +63,26 @@ private func make() -> (TopSampler, FakeProcessSource, Clock) {
     clock.time += 1
     #expect(sampler.sample(.cpu) == nil)
 }
+
+@Test func warmingUpUntilThereIsAUsablePreviousSample() {
+    let (sampler, _, clock) = make()
+    _ = sampler.sample(.cpu)
+    #expect(sampler.isWarmingUp)
+    clock.time += 1
+    _ = sampler.sample(.cpu)
+    #expect(!sampler.isWarmingUp)
+    // 睡眠喚醒後重新暖機，不算讀取失敗
+    clock.time += 30
+    #expect(sampler.sample(.cpu) == nil)
+    #expect(sampler.isWarmingUp)
+    _ = sampler.sample(.disk)
+    #expect(sampler.isWarmingUp)
+}
+
+@Test func secondFailedReadIsNotWarmingUp() {
+    let (sampler, _, clock) = make()
+    _ = sampler.sample(.network)
+    clock.time += 1
+    #expect(sampler.sample(.network) == nil) // 假來源讀不到網路流量
+    #expect(!sampler.isWarmingUp)
+}

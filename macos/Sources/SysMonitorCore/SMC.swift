@@ -46,16 +46,30 @@ final class SMCReader {
     func temperatureKeys() -> [String] {
         if let cachedTemperatureKeys { return cachedTemperatureKeys }
         guard let count = read("#KEY"), count > 0, count < 100_000 else { return [] }
-        let keys: [String] = (0..<UInt32(count)).compactMap { index in
+        let scan = Self.scanTemperatureKeys(count: UInt32(count)) { index in
             var request = [UInt8](repeating: 0, count: Self.structSize)
             request[Self.commandOffset] = Command.keyAtIndex.rawValue
             put(&request, Self.indexOffset, index)
-            guard let reply = call(request) else { return nil }
-            let name = Self.text(get(reply, Self.keyOffset))
-            return Self.temperaturePrefixes.contains { name.hasPrefix($0) } ? name : nil
+            return call(request).map { Self.text(get($0, Self.keyOffset)) }
         }
-        cachedTemperatureKeys = keys // 沒有符合的鍵也記住
-        return keys
+        if scan.cacheable { cachedTemperatureKeys = scan.keys }
+        return scan.keys
+    }
+
+    /// 掃描全部鍵名；`name` 回傳 nil 代表該次呼叫失敗。
+    /// 沒有掃到任何溫度鍵且有呼叫失敗時結果不可信，不快取、下次重試。
+    static func scanTemperatureKeys(count: UInt32, name: (UInt32) -> String?)
+        -> (keys: [String], cacheable: Bool) {
+        var keys: [String] = []
+        var failed = false
+        for index in 0..<count {
+            guard let key = name(index) else {
+                failed = true
+                continue
+            }
+            if temperaturePrefixes.contains(where: { key.hasPrefix($0) }) { keys.append(key) }
+        }
+        return (keys, !keys.isEmpty || !failed)
     }
 
     private func call(_ request: [UInt8]) -> [UInt8]? {
