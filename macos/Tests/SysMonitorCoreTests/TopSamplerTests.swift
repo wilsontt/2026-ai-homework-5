@@ -86,3 +86,12 @@ private func make() -> (TopSampler, FakeProcessSource, Clock) {
     #expect(sampler.sample(.network) == nil) // 假來源讀不到網路流量
     #expect(!sampler.isWarmingUp)
 }
+
+// 不做位址轉名稱，避免 nettop 發出 DNS 查詢
+@Test func nettopNeverResolvesNames() {
+    for extra in [DarwinProcessSource.trafficArguments, DarwinProcessSource.flowArguments] {
+        let arguments = DarwinProcessSource.nettopArguments(extra)
+        #expect(arguments.filter { $0 == "-n" }.count == 1)
+    }
+    #expect(DarwinProcessSource.nettopArguments(DarwinProcessSource.trafficArguments).contains("-P"))
+}

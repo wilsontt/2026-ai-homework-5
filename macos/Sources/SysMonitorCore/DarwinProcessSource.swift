@@ -58,21 +58,28 @@ public struct DarwinProcessSource: ProcessSource {
     }
 
     public func networkTraffic() -> [Int32: RawTraffic]? {
-        let traffic = nettop(["-P", "-J", "bytes_in,bytes_out"]).map(TopParsing.nettop)
+        let traffic = nettop(Self.trafficArguments).map(TopParsing.nettop)
         return traffic?.isEmpty == false ? traffic : nil
     }
 
     /// 各連線的累計接收位元組，供下載推估用。
     public func networkFlows() -> [String: UInt64]? {
-        let flows = nettop(["-n", "-J", "interface,bytes_in,bytes_out"]).map(TopParsing.nettopFlows)
+        let flows = nettop(Self.flowArguments).map(TopParsing.nettopFlows)
         return flows?.isEmpty == false ? flows : nil
     }
 
-    private func nettop(_ arguments: [String]) -> String? {
+    static let trafficArguments = ["-P", "-J", "bytes_in,bytes_out"]
+    static let flowArguments = ["-J", "interface,bytes_in,bytes_out"]
+
+    /// 只計 Wi-Fi 與有線介面，排除本機迴路；`-n` 停用位址轉名稱，避免發出 DNS 查詢。
+    static func nettopArguments(_ extra: [String]) -> [String] {
+        ["-n", "-x", "-L", "1", "-t", "wifi", "-t", "wired"] + extra
+    }
+
+    private func nettop(_ extra: [String]) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
-        // 只計 Wi-Fi 與有線介面，排除本機迴路
-        process.arguments = ["-x", "-L", "1", "-t", "wifi", "-t", "wired"] + arguments
+        process.arguments = Self.nettopArguments(extra)
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
