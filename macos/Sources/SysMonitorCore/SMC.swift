@@ -15,7 +15,7 @@ final class SMCReader {
     private static let temperaturePrefixes = ["Tp", "Te", "Tg", "TH0"]
 
     private let connection: io_connect_t
-    private var cachedTemperatureKeys: [String] = []
+    private var cachedTemperatureKeys: [String]?
 
     init?() {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
@@ -44,9 +44,9 @@ final class SMCReader {
 
     /// CPU、GPU、硬碟溫度的鍵名；列舉全部鍵很花時間，只做一次。
     func temperatureKeys() -> [String] {
-        if !cachedTemperatureKeys.isEmpty { return cachedTemperatureKeys }
+        if let cachedTemperatureKeys { return cachedTemperatureKeys }
         guard let count = read("#KEY"), count > 0, count < 100_000 else { return [] }
-        cachedTemperatureKeys = (0..<UInt32(count)).compactMap { index in
+        let keys: [String] = (0..<UInt32(count)).compactMap { index in
             var request = [UInt8](repeating: 0, count: Self.structSize)
             request[Self.commandOffset] = Command.keyAtIndex.rawValue
             put(&request, Self.indexOffset, index)
@@ -54,7 +54,8 @@ final class SMCReader {
             let name = Self.text(get(reply, Self.keyOffset))
             return Self.temperaturePrefixes.contains { name.hasPrefix($0) } ? name : nil
         }
-        return cachedTemperatureKeys
+        cachedTemperatureKeys = keys // 沒有符合的鍵也記住
+        return keys
     }
 
     private func call(_ request: [UInt8]) -> [UInt8]? {
