@@ -18,9 +18,13 @@ public sealed class TopSampler(IProcessSource source, Func<DateTimeOffset> now)
 
     private (TopCategory Category, TopSample Sample)? _previous;
 
-    /// <returns>缺資料時為 null（速率類第一次取樣也是）。</returns>
+    /// <summary>上一次取樣沒有可用的前次樣本（第一次、換類別或已過期）；此時沒有結果不算讀取失敗。</summary>
+    public bool IsWarmingUp { get; private set; }
+
+    /// <returns>缺資料時為 null（速率類暖機中也是）。</returns>
     public TopAppsResult? Sample(TopCategory category)
     {
+        IsWarmingUp = false; // 讀取丟例外時視為失敗
         var gpu = category == TopCategory.Gpu ? source.GpuCounters() : null;
         var connections = category == TopCategory.Network ? source.TcpConnections() : null;
         var time = now();
@@ -32,6 +36,7 @@ public sealed class TopSampler(IProcessSource source, Func<DateTimeOffset> now)
             var age = (time - previous.Sample.Time).TotalSeconds;
             if (age is >= 0 and <= StaleAge) before = previous.Sample;
         }
+        IsWarmingUp = before is null;
         _previous = (category, current);
         // 總記憶體只用在 RAM 占比
         return TopRanking.Rank(category, before, current, Environment.ProcessorCount,

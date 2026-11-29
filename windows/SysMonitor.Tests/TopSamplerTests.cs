@@ -62,6 +62,33 @@ public class TopSamplerTests
         Assert.Null(sampler.Sample(TopCategory.Disk));
     }
 
+    [Fact]
+    public void WarmingUpUntilThereIsAUsablePreviousSample()
+    {
+        var (sampler, _, clock) = Make();
+        sampler.Sample(TopCategory.Cpu);
+        Assert.True(sampler.IsWarmingUp);
+        clock.Time = clock.Time.AddSeconds(1);
+        sampler.Sample(TopCategory.Cpu);
+        Assert.False(sampler.IsWarmingUp);
+        // 最小化或睡眠太久後還原：重新暖機，不算讀取失敗
+        clock.Time = clock.Time.AddSeconds(30);
+        Assert.Null(sampler.Sample(TopCategory.Cpu));
+        Assert.True(sampler.IsWarmingUp);
+        sampler.Sample(TopCategory.Disk);
+        Assert.True(sampler.IsWarmingUp);
+    }
+
+    [Fact]
+    public void SecondFailedReadIsNotWarmingUp()
+    {
+        var (sampler, _, clock) = Make();
+        sampler.Sample(TopCategory.Network);
+        clock.Time = clock.Time.AddSeconds(1);
+        Assert.Null(sampler.Sample(TopCategory.Network)); // 假來源讀不到 TCP 表
+        Assert.False(sampler.IsWarmingUp);
+    }
+
     [Theory]
     [InlineData(16)]
     [InlineData(-1)]

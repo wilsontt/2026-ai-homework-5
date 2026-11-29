@@ -32,7 +32,7 @@ internal sealed class RankingEngine(Control dispatcher, Action<TopAppsResult?, b
         var token = owner.Token;
         using var source = new WindowsProcessSource();
         var sampler = new TopSampler(source, () => DateTimeOffset.UtcNow);
-        var attempts = 0;
+        var warmingUp = true;
         while (!token.IsCancellationRequested)
         {
             if (!_paused)
@@ -41,11 +41,11 @@ internal sealed class RankingEngine(Control dispatcher, Action<TopAppsResult?, b
                 try { result = sampler.Sample(category); }
                 // 單次讀取失敗顯示「無法讀取」，下一輪再試
                 catch (Exception) { result = null; }
-                attempts++;
-                // 速率類第一次沒有結果是正常的
-                Publish(owner, result, failed: result is null && attempts > 1);
+                warmingUp = sampler.IsWarmingUp;
+                // 速率類暖機中沒有結果是正常的：保留畫面（舊清單或「讀取中…」），很快補取
+                if (result is not null || !warmingUp) Publish(owner, result, failed: result is null);
             }
-            try { await Task.Delay(attempts <= 1 ? FollowUpDelay : Interval, token); }
+            try { await Task.Delay(warmingUp ? FollowUpDelay : Interval, token); }
             catch (OperationCanceledException) { break; }
         }
         owner.Dispose();
