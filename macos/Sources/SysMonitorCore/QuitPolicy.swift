@@ -26,9 +26,23 @@ public struct PowerOffMarker {
     }
 }
 
+/// 同一支程式的一個執行個體。
+public struct AppInstance: Equatable {
+    public var pid: Int32
+    public var launchDate: Date?
+    public init(pid: Int32, launchDate: Date?) {
+        (self.pid, self.launchDate) = (pid, launchDate)
+    }
+}
+
 public enum InstancePolicy {
-    /// 只有較晚啟動（PID 較大）者退出，避免同時啟動時兩個都結束。
-    public static func shouldExit(ownPID: Int32, runningPIDs: [Int32]) -> Bool {
-        runningPIDs.contains { $0 < ownPID }
+    /// 只有較晚啟動者退出，避免同時啟動時兩個都結束。
+    /// 啟動時間相同或缺少時以 PID 較大者退出（PID 會繞回，不能單獨用來判斷先後）。
+    public static func shouldExit(own: AppInstance, running: [AppInstance]) -> Bool {
+        running.contains { other in
+            guard other.pid != own.pid else { return false }
+            if let mine = own.launchDate, let theirs = other.launchDate, mine != theirs { return theirs < mine }
+            return other.pid < own.pid
+        }
     }
 }

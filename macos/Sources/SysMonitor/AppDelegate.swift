@@ -46,8 +46,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func isDuplicateInstance() -> Bool {
         guard let bundleID = Bundle.main.bundleIdentifier else { return false }
-        let pids = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).map(\.processIdentifier)
-        return InstancePolicy.shouldExit(ownPID: ProcessInfo.processInfo.processIdentifier, runningPIDs: pids)
+        func instance(_ app: NSRunningApplication) -> AppInstance {
+            AppInstance(pid: app.processIdentifier, launchDate: app.launchDate)
+        }
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).map(instance)
+        return InstancePolicy.shouldExit(own: instance(.current), running: running)
     }
 
     /// 無 Dock 圖示的程式仍需主選單，⌘Q、⌘W 才會在視窗取得焦點時生效。
