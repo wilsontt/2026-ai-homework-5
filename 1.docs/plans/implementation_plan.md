@@ -2,9 +2,9 @@
 
 > 狀態：**已依最新修訂版構想與產品介紹完成對齊，待核准後開始實作**
 > 依據文件（均保留原貌不更動）：
-> - 構想原稿：[20261126_利用AI開發小工具構想.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/20261126_利用AI開發小工具構想.md)
-> - 產品介紹：[1.docs/product_overview.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/1.docs/product_overview.md)
-> - 視覺參考：[狀態用量圖.png](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/狀態用量圖.png)
+> - 構想原稿：[20261126_利用AI開發小工具構想.md](../analysis/20261126_利用AI開發小工具構想.md)
+> - 產品介紹：[1.docs/product_overview.md](../analysis/product_overview.md)
+> - 視覺參考：[狀態用量圖.png](../analysis/狀態用量圖.png)
 
 ## Goal Description
 
@@ -27,7 +27,7 @@
 
 ### 構想文件與產品介紹一致性檢核
 
-已完整比對 [20261126_利用AI開發小工具構想.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/20261126_利用AI開發小工具構想.md) 與 [1.docs/product_overview.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/1.docs/product_overview.md)，兩者核心規格已完全對齊：
+已完整比對 [20261126_利用AI開發小工具構想.md](../analysis/20261126_利用AI開發小工具構想.md) 與 [1.docs/product_overview.md](../analysis/product_overview.md)，兩者核心規格已完全對齊：
 
 | 規格項目 | 構想文件 | `product_overview.md` | 計畫實作方式 |
 | :--- | :--- | :--- | :--- |
@@ -78,11 +78,11 @@ stateDiagram-v2
 
 在刪除任何舊檔或修改程式碼之前，先建立本機 Git 版本庫並留存基準紀錄，確保後續每階段重構皆可清楚比對與回溯。
 
-#### [MODIFY] [.gitignore](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/.gitignore)
+#### [MODIFY] [.gitignore](../../.gitignore)
 - 補充忽略 `windows/dist/`、`.local/`、`Library/`，確保編譯產物與 `.NET` CLI 暫存資料夾不會進入版控。
 
 #### Git 初始化與分階段提交規劃
-1. **初始化本機倉庫**：執行 `git init -b main`（沿用既有全域設定 `wilsontt <wilsontt@icloud.com>`，僅操作本機，不推送遠端）。
+1. **初始化本機倉庫**：執行 `git init -b main`（沿用本機既有 Git 設定，不在文件中記錄帳號，僅操作本機，不推送遠端）。
 2. **建立基準提交（Baseline Commit）**：將目前構想原稿（`20261126_利用AI開發小工具構想.md`）、`狀態用量圖.png`、`1.docs/` 與現有 v1 檔案納入第一次 commit，保留完整修改軌跡。
 3. **後續原子化提交節奏（Atomic Commits）**：
    - `chore: initialize git repository and baseline snapshot`
@@ -97,23 +97,23 @@ stateDiagram-v2
 
 因構想已明確改為「免安裝，不判斷 OS」，在完成 Git 基準提交後全數刪除上一輪產生的安裝檔與暫存目錄：
 
-#### [DELETE] [install.sh](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/install.sh)
-#### [DELETE] [install.ps1](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/install.ps1)
-#### [DELETE] [install.command](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/install.command)
-#### [DELETE] [install.bat](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/install.bat)
+#### [DELETE] [install.sh](../../install.sh)
+#### [DELETE] [install.ps1](../../install.ps1)
+#### [DELETE] [install.command](../../install.command)
+#### [DELETE] [install.bat](../../install.bat)
 #### [DELETE] `.local/`、`Library/`（先前 `.NET` 預設目錄產生的暫存資料夾）
 
 ---
 
 ### 2. macOS Swift 免安裝常駐 App (`macos/`)
 
-#### [NEW] [HardwareSensors.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/HardwareSensors.swift)
+#### [NEW] [HardwareSensors.swift](../../macos/Sources/SysMonitor/HardwareSensors.swift)
 - 封裝 `IOKit` 無需 `sudo` 的原生讀取：
   - **GPU**：`IOAccelerator` → `PerformanceStatistics`（`Device Utilization %`、`Renderer Utilization %`、`Tiler Utilization %`、`In use system memory`）。
   - **電池**：`AppleSmartBattery`（電量 %、`AppleRawMaxCapacity / DesignCapacity` 健康度 %、`CycleCount`、插電/充電狀態）＋ `ProcessInfo.isLowPowerModeEnabled` / `pmset -g`（電力模式：低耗電 / 一般 / 高效能）。
   - **溫度與風扇**：`IOHIDEventSystemClient` 讀取 CPU（PMU/SoC）、GPU、NVMe SSD 溫度（°C）；`AppleSMC` 讀取風扇數量與 RPM（無風扇機型標示「靜音無風扇」並顯示 `ThermalState`）。
 
-#### [NEW] [TopAppsService.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/TopAppsService.swift)
+#### [NEW] [TopAppsService.swift](../../macos/Sources/SysMonitor/TopAppsService.swift)
 - 支援全 7 類別的 Top 10 高佔比 APP 採集（背景非同步執行，整合 `NSRunningApplication` 圖示與友善名稱）：
   - `cpu`：`ps -axo pid,pcpu,comm` 彙整同 App 排序前 10。
   - `ram`：`ps -axo pid,pmem,rss,comm` 依實際佔用 MB 排序前 10。
@@ -123,71 +123,71 @@ stateDiagram-v2
   - `battery`：依綜合耗能影響力（CPU % + 磁碟 I/O 活躍度）排序前 10。
   - `thermal`：依高發熱負荷（CPU % + 圖形/運算活躍度）排序前 10。
 
-#### [NEW] [TopAppsPopoverView.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/TopAppsPopoverView.swift)
+#### [NEW] [TopAppsPopoverView.swift](../../macos/Sources/SysMonitor/TopAppsPopoverView.swift)
 - 點擊明細中任一監控項目時彈出（支援返回明細或獨立浮動顯示），列出 #1–#10 APP 圖示、名稱、PID、迷你佔比條與數值，附即時重新整理鈕。
 
-#### [MODIFY] [SystemMetrics.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/SystemMetrics.swift)
+#### [MODIFY] [SystemMetrics.swift](../../macos/Sources/SysMonitor/SystemMetrics.swift)
 - **HDD 改為多磁碟區清單 `disks: [DiskMetrics]`**：透過 `FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys:options:[.skipHiddenVolumes])` 列出**每一個磁碟區**（卷宗名稱、掛載路徑、使用率 %、已用/可用/總容量），避免重複計算同一個 APFS 容器內的系統輔助卷宗。
 - 納入 `GPUMetrics`、`BatteryMetrics`、`ThermalFanMetrics`，全面實作 `Codable` 支援 `--dump-json` 自動化驗證。
 
-#### [MODIFY] [HourglassMeterView.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/HourglassMeterView.swift)
+#### [MODIFY] [HourglassMeterView.swift](../../macos/Sources/SysMonitor/HourglassMeterView.swift)
 - 維持精準的「直向 9 階堆疊沙漏色條（綠→黃→橘→紅，未點亮為灰）」，支援明細列緊湊尺寸與選單列迷你圖示尺寸。
 
-#### [MODIFY] [DashboardView.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/DashboardView.swift)
+#### [MODIFY] [DashboardView.swift](../../macos/Sources/SysMonitor/DashboardView.swift)
 - 改為符合「**點圖示跳出明細，明細裡每個監控項目一條色條加數字**」的清晰明細清單／卡片佈局：
   - CPU、GPU、RAM、**HDD（每一個磁碟區各一列色條＋數字）**、Network、電池（電力模式＋健康度）、風扇與溫度（CPU/GPU/HDD 溫度＋風速 RPM）。
   - 每一列皆可點擊（Hover 高亮＋提示箭頭），點一下即展開該項目的 **Top 10 高佔比 APP**。
   - 底部提供更新頻率切換、網路基準切換、「關閉明細（留在選單列）」與「關閉常駐圖示…」按鈕。
 
-#### [MODIFY] [SysMonitorApp.swift](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/Sources/SysMonitor/SysMonitorApp.swift)
+#### [MODIFY] [SysMonitorApp.swift](../../macos/Sources/SysMonitor/SysMonitorApp.swift)
 - 改為選單列常駐模式（`app.setActivationPolicy(.accessory)`），**啟動時不自動開啟主視窗**。
 - **左鍵點選單列圖示**：開啟／收合明細面板（`NSPanel` / `NSPopover`，關閉面板不結束程式）。
 - **右鍵點選單列圖示（或按明細中的關閉常駐圖示）**：呼叫 `confirmCloseTrayIcon()` 彈出 `NSAlert` 詢問：「**要結束 SysMonitor，還是留在選單列？**」（按鈕：`留在選單列` / `結束程式`）。
 - 支援 `--dump-json` CLI 測試模式。
 
-#### [MODIFY] [bundle.sh](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/macos/bundle.sh)
+#### [MODIFY] [bundle.sh](../../macos/bundle.sh)
 - 改為純免安裝打包腳本：連結 `-framework IOKit`，在 `Info.plist` 設定 `LSUIElement = true`，產出雙擊即常駐選單列的免安裝 `macos/dist/SysMonitor.app`。
 
 ---
 
 ### 3. Windows 11 ASP.NET Core C# + Edge 獨立視窗免安裝 App (`windows/SysMonitor.Web/`)
 
-#### [NEW] [WindowsTrayHost.cs](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/Services/WindowsTrayHost.cs)
+#### [NEW] [WindowsTrayHost.cs](../../windows/SysMonitor.Web/Services/WindowsTrayHost.cs)
 - 僅於 Windows 執行時啟用，使用純 Win32 P/Invoke（`Shell_NotifyIconW`、`CreateWindowExW`、`CreatePopupMenu`、`TrackPopupMenu`、`MessageBoxW`），**零第三方套件**：
   - 啟動時在 Windows 11 工作列系統匣建立常駐圖示，**不自動開啟 Edge 視窗**。
   - **左鍵點擊常駐圖示**：呼叫 Microsoft Edge App 模式（`msedge.exe --app=http://127.0.0.1:5288 --window-size=480,720`）開啟明細獨立視窗；關閉 Edge 視窗時程式持續常駐背景。
   - **右鍵點擊常駐圖示**：彈出原生選單（「開啟監控明細」、「關閉常駐圖示…」）。
   - **選擇「關閉常駐圖示…」**（或從明細介面呼叫 `POST /api/request-close-tray`）：彈出原生 `MessageBoxW` 詢問「**要結束 SysMonitor，還是繼續留在工作列？**」（`是` = 結束程式並移除圖示；`否` = 留在工作列）。
 
-#### [MODIFY] [SystemMetricsService.cs](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/Services/SystemMetricsService.cs)
+#### [MODIFY] [SystemMetricsService.cs](../../windows/SysMonitor.Web/Services/SystemMetricsService.cs)
 - **HDD 改為列出每一個磁碟區 `Disks: DiskMetrics[]`**：列舉全部已就緒的本地／外接磁碟機（如 `C:\`、`D:\`、`E:\`），每一個皆計算使用率 %、已用與剩餘容量。
 - 採**方案 A（零外部套件）**補齊：
   - **GPU**：背景輪詢 Windows Performance Counter / PowerShell CIM 讀取 `GPU Engine` 使用率與顯卡名稱（支援時顯示真實數值，不支援時明確標示）。
   - **電池**：Win32 `GetSystemPowerStatus`（電量、充電、省電模式）＋ `PowerGetActiveScheme`（電力模式名稱）＋ WMI `root\wmi` `BatteryStaticData` / `BatteryFullChargedCapacity`（電池健康度 %）。
   - **風扇與溫度**：WMI `MSAcpi_ThermalZoneTemperature`、`Win32_Fan`、Storage Reliability Counter（硬碟溫度）；裝置未開放感測器時誠實回傳 `available: false` 供前端標示。
 
-#### [NEW] [TopAppsService.cs](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/Services/TopAppsService.cs)
+#### [NEW] [TopAppsService.cs](../../windows/SysMonitor.Web/Services/TopAppsService.cs)
 - 支援全 7 類別（`cpu`、`gpu`、`ram`、`hdd`、`network`、`battery`、`thermal`）的前 10 高佔比進程查詢（使用 `Process.GetProcesses()` 時間差計算 CPU %、`WorkingSet64` 計算 RAM、Win32 `GetProcessIoCounters` 計算磁碟 I/O 與能源／發熱影響力排序）。
 
-#### [MODIFY] [Program.cs](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/Program.cs)
+#### [MODIFY] [Program.cs](../../windows/SysMonitor.Web/Program.cs)
 - 啟動時**不自動開啟瀏覽器／Edge 視窗**，改由 `WindowsTrayHost` 監聽工作列常駐圖示點擊事件才開啟 Edge 獨立明細視窗。
 - 新增 `GET /api/top-apps?category={category}`、`POST /api/request-close-tray`（觸發「結束或留在工作列」詢問視窗）與 `--dump-json` 自動化測試參數。
 
-#### [MODIFY] [index.html](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/wwwroot/index.html) / [styles.css](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/wwwroot/styles.css) / [app.js](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/SysMonitor.Web/wwwroot/app.js)
+#### [MODIFY] [index.html](../../windows/SysMonitor.Web/wwwroot/index.html) / [styles.css](../../windows/SysMonitor.Web/wwwroot/styles.css) / [app.js](../../windows/SysMonitor.Web/wwwroot/app.js)
 - 明細介面採清晰直向列表設計：每個監控項目（CPU、GPU、RAM、**每一個 HDD 磁碟區**、Network、電池、風扇與溫度）各顯示一條 **直向 9 階堆疊沙漏色條 SVG + 右側大字數字與細項**。
 - 點擊任一項目即跳出 **Top 10 高佔比 APP Modal**。
 - 右上／底部提供「關閉常駐圖示…」按鈕（呼叫 `/api/request-close-tray` 觸發「結束程式 vs 留在工作列」詢問）；直接按視窗 `X` 關閉明細則自動留在工作列。
 
-#### [NEW] [build-portable.ps1](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/windows/build-portable.ps1)
+#### [NEW] [build-portable.ps1](../../windows/build-portable.ps1)
 - 以 `-p:OutputType=WinExe -r win-x64 --self-contained true -p:PublishSingleFile=true` 建置無黑框、單一免安裝執行檔 `windows/dist/SysMonitor.exe`。
 
 ---
 
 ### 4. 文件同步
 
-#### [MODIFY] [README.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/README.md)
-- 同步採用 [1.docs/product_overview.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/1.docs/product_overview.md) 的一般使用者說明（含常駐選單列/工作列、點圖示開明細、關明細不等於結束、關閉常駐圖示詢問等完整流程），並附上開發者免安裝建置方式。
-- **絕不更動** [20261126_利用AI開發小工具構想.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/20261126_利用AI開發小工具構想.md) 與 [1.docs/product_overview.md](file:///Users/wilson/4.Lab/test/2026-ai-homework-5/1.docs/product_overview.md)。
+#### [MODIFY] [README.md](../../README.md)
+- 同步採用 [1.docs/product_overview.md](../analysis/product_overview.md) 的一般使用者說明（含常駐選單列/工作列、點圖示開明細、關明細不等於結束、關閉常駐圖示詢問等完整流程），並附上開發者免安裝建置方式。
+- **絕不更動** [20261126_利用AI開發小工具構想.md](../analysis/20261126_利用AI開發小工具構想.md) 與 [1.docs/product_overview.md](../analysis/product_overview.md)。
 
 ---
 

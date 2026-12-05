@@ -56,7 +56,8 @@ internal static unsafe class BatteryReader
 
     private static BatteryCapacity? Query(string path)
     {
-        using var device = PowerApi.CreateFile(path, PowerApi.GenericRead | PowerApi.GenericWrite,
+        // QueryTag / QueryInformation 的 IOCTL 存取位元是 FILE_READ_ACCESS，不要求寫入。
+        using var device = PowerApi.CreateFile(path, PowerApi.GenericRead,
             PowerApi.ShareReadWrite, 0, PowerApi.OpenExisting, 0, 0);
         if (device.IsInvalid) return null;
         uint wait = 0, tag = 0;

@@ -60,6 +60,7 @@ dotnet test SysMonitor.Tests --no-restore --disable-build-servers -m:1 -p:UseSha
 - `spec/hourglass.json` 是兩平台色階的共用測試向量。
 - 出貨程式零第三方套件（xUnit 僅測試用）、不需管理員權限、不開網路連接埠。
 - macOS 非公開介面集中在單一檔案並各自容錯。
+- 不在輸出、log 或檔案中印出或寫入任何機密；需要機密時放 .env 或系統鑰匙圈，而且 .env 必須列在 .gitignore；讀取其他工具的設定檔只讀不改。這樣之後讓 AI Agent 擴充功能時，它也會遵守同樣的界線。
 
 ## 流程與文件
 

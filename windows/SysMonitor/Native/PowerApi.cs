@@ -16,7 +16,7 @@ internal static unsafe partial class PowerApi
     public const uint DetailHeaderSize = 8;
     public const int DevicePathOffset = 4;
     public const uint IoctlBatteryQueryTag = 0x294040, IoctlBatteryQueryInformation = 0x294044;
-    public const uint GenericRead = 0x80000000, GenericWrite = 0x40000000;
+    public const uint GenericRead = 0x80000000;
     public const uint ShareReadWrite = 0x3, OpenExisting = 3;
 
     /// <summary>SP_DEVICE_INTERFACE_DATA</summary>
